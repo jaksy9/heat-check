@@ -67,4 +67,4 @@ Made with the code at `f7e37230a9163aff690150bbc4dea11b05899b0c`, the data set a
 - S2 and S3 name neither ambient temperature nor cooling. The lowest temperature in them is 302.0 K, so the default of ATPlace2.5D, 45 °C, was not used.
 - The chiplets of S2 cover about 2 % more cells than the same chiplets in S3 and S4.
 
-**A slip, for the record.** The first version of the command read the shape of the S5 files through a block of 4,096 bytes. So the first 514 values of each file came along into memory, among them temperatures. They were not printed, looked at or used. Now only the 2,048 bytes of the header are fetched.
+**A slip, for the record.** The first version of the command, and a trial script before it, read the shape of the S5 files through a block of 4,096 bytes. So the first 514 values of each file came along into memory, among them temperatures. They were not printed, looked at or used. Now only the 2,048 bytes of the header are fetched.
