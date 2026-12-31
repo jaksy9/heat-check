@@ -1,0 +1,44 @@
+# Roadmap
+
+**Goal.** Find out whether fast temperature predictors for stacked chips can be trusted on chip packages they have never seen.
+
+**What we have.** Nothing scored yet. The benchmark [OpenTherm](https://github.com/Day333/OpenTherm) compares eight neural networks. On packages like the ones they trained on, the best one misses by 0.585 K. On five unseen packages the best one misses by 8.00 K and the second-best family by 17.37 K. No simple physics rule is in that comparison.
+
+**The approved scope (31 December 2026)**
+- Stage 1: enter simple physics rules into the unseen-package test.
+- Stage 2: run the simulator that made the data on a coarser grid, and compare accuracy per millisecond.
+
+**What we do not build**
+- a neural network of our own, a tool or a website. These are later stages and need a new OK from jaksy9
+- anything about behaviour over time, chip design or cooling hardware
+- anything that needs a paid simulator, a rented GPU or measurements of our own
+- a result without the commit of the code and the version of the data
+
+## Tasks
+Only one task is "now". Order and content are decided by jaksy9.
+
+### 1. Check the workplace (now)
+Try every tool once in a cloud session: the tests and the check, fetching the benchmark at its fixed commit, one file from the private data set, one small upload to it, web search, web fetch, the sub-agents. No repairs, only a table.
+**Done when:** `docs/workplace.md` has one row per tool: works or not, and what was tried.
+
+### 2. Check the data
+Read the four data sets as the [dataset guide](docs/data.md) describes them. Settle the units: does the mean temperature rise follow total power times convection resistance on the known packages?
+**Done when:** a short note in `docs/data.md` confirms shapes, channel order, sample counts and the split, names the unit of every channel with the evidence, and says what does not match the guide. The temperatures of the unseen packages are not looked at.
+
+### 3. Score rule 1
+Energy balance: every cell gets ambient temperature plus total power times convection resistance. Nothing is fitted. Freeze it in `docs/rules.md` first.
+**Done when:** one command makes its table for the known packages (S4 test) and the unseen packages (S5, overall and per package), with every metric of the benchmark and the runtime per sample, beside the networks' published scores.
+
+### 4. Fit and score rules 2 and 3
+Rule 2 adds the power map blurred by a heat-spreading kernel (two fitted numbers). Rule 3 adds one constant for the layers between chip and cooler (three in total).
+**Done when:** both are fitted on the known packages only, frozen in `docs/rules.md`, and then scored once like rule 1.
+
+### 5. Write-up
+**Done when:** one page in `docs/` says what was found, with the table, and what it does not show: the truth in the benchmark is itself a simplified simulator, so a physics rule has home advantage.
+
+### 6. Plan for stage 2
+**Done when:** one page names the version of the HotSpot simulator, its licence read in full, the settings we have and the ones we lack, and what jaksy9 has to decide. Nothing is built.
+
+## Ideas
+Not decided. Add one line each.
+- Offer the scores to the maintainers of the benchmark. Only jaksy9 decides this.

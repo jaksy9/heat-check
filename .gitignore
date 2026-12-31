@@ -1,0 +1,14 @@
+# benchmark data and trained networks never go into this repository
+datasets/
+checkpoints/
+opentherm/
+*.mat
+*.h5
+*.pt
+*.bin
+*.npy
+*.npz
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
