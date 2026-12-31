@@ -84,18 +84,33 @@ def test_power_is_compared_with_the_paper():
 
 def test_gate_lets_good_packages_through_and_names_the_bad_one(monkeypatch):
     monkeypatch.setattr(rules, "PUBLISHED", {"Case11": GOOD, "Case15": {"covered part": (0.044, 0.0005)}})
+    monkeypatch.setattr(rules, "MAPS", 3)
     x = np.concatenate([package([TOUCHING, APART]), package([APART])])
     cases = ["Case11"] * 3 + ["Case15"] * 3
     assert rules.unseen_power(x, cases) == {"Case11": 150, "Case15": 150}
     x[:3] = package([TOUCHING])                  # one chiplet of Case 11 can no longer be counted
-    with pytest.raises(ValueError, match="Case11: total power.*Case11: chiplets") as problem:
+    with pytest.raises(ValueError, match="Case11: chiplets") as problem:
         rules.unseen_power(x, cases)
     assert "Case15" not in str(problem.value)
     x[0, rules.AMBIENT] = 20                     # degrees Celsius
     with pytest.raises(ValueError, match="Case11: ambient_K"):
         rules.unseen_power(x, cases)
-    with pytest.raises(ValueError, match="manifest"):
-        rules.unseen_power(x, cases[:-1])
+    for fewer in (slice(0, 5), slice(0, 3)):     # a map of Case 15 is missing, or all of them
+        with pytest.raises(ValueError, match="not 3 for each"):
+            rules.unseen_power(x[fewer], cases[fewer])
+
+
+def test_second_way_is_asked_only_without_a_number_from_the_paper():
+    small_and_large = [(5, 0, 0, 2), (5, 0, 10, 2), (5, 20, 0, 2), (5, 20, 10, 5), (90, 30, 30, 10)]   # equal power, two sizes
+    x = package([small_and_large])
+    counts = count(x)
+    assert rules.total_power(counts)[0] == 110                                  # the count is right, only the second way is off
+    assert "by size" in rules.power_problems(x, counts, {"covered part": (0.03, 1)})[0]
+    assert rules.power_problems(x, counts, {"chiplets": (5, 0)}) == []
+
+
+def test_empty_power_map_is_noticed():
+    assert "a power map is empty" in rules.input_problems(package([APART, []]))
 
 
 def test_every_unseen_package_has_a_check_from_the_paper():

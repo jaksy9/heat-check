@@ -17,6 +17,8 @@ PUBLISHED = {
     "Case14": {"share of the strongest": (0.909, 0.0005)},
     "Case15": {"covered part": (0.681, 0.0141)},
 }
+FROM_THE_COUNT = {"chiplets", "W per mm2", "share of the strongest"}   # wrong if the count is wrong
+MAPS = 1000   # of every unseen package
 
 
 def areas(q: np.ndarray) -> dict:
@@ -89,6 +91,7 @@ def input_problems(x: np.ndarray) -> list:
     step = np.linspace(0, 1, 64)
     must(np.allclose(x[:, GRID_X], width * step[:, None], atol=1e-3) and np.allclose(x[:, GRID_Y], height * step, atol=1e-3),
          "grid_x and grid_y are not 64 equal steps from 0, the same in every sample, with grid_x along the first axis")
+    must((x[:, POWER] > 0).any((1, 2)).all(), "a power map is empty")
     must((x[:, POWER] >= 0).all() and (x[:, CONDUCTIVITY][x[:, POWER] > 0] == 100).all(),
          "a power below 0, or a chiplet whose conductivity is not 100")
     must((x[:, AMBIENT:] == x[:, AMBIENT:, :1, :1]).all(), "a cooling channel is not one value per sample")
@@ -109,10 +112,14 @@ def facts(x: np.ndarray, counts: dict) -> dict:
 
 
 def power_problems(x: np.ndarray, counts: dict, published: dict) -> list:
-    """What speaks against the counted total power of one package. Empty: it may be used."""
+    """What speaks against the counted total power of one package. Empty: it may be used.
+
+    The second way is asked only if the paper gives no number that depends on the count. It takes chiplets of equal power
+    for equally large, so it could stop a right count.
+    """
     by_count, by_size = total_power(counts)
     out = []
-    if abs(by_size / by_count - 1) > TOLERANCE:
+    if not FROM_THE_COUNT & set(published) and abs(by_size / by_count - 1) > TOLERANCE:
         out.append(f"total power is {by_count:.1f} W by the count and {by_size:.1f} W by size")
     mine = facts(x, counts)
     for name, (value, allowed) in published.items():
@@ -128,8 +135,8 @@ def unseen_power(x: np.ndarray, cases: list) -> dict:
     first and opens output.mat only after it.
     """
     cases, out, problems = np.array(cases), {}, []
-    if len(cases) != len(x) or set(cases) != set(PUBLISHED):
-        raise ValueError(f"{len(x)} samples, {len(cases)} entries in the manifest, packages {sorted(set(cases))}")
+    if len(cases) != len(x) or {str(c): int((cases == c).sum()) for c in set(cases)} != dict.fromkeys(PUBLISHED, MAPS):
+        raise ValueError(f"{len(x)} samples and {len(cases)} entries in the manifest, not {MAPS} for each of {', '.join(PUBLISHED)}")
     for case, published in PUBLISHED.items():
         mine = x[cases == case]
         found = input_problems(mine)
