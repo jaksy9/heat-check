@@ -2,6 +2,7 @@
 import sys
 from pathlib import Path
 
+import h5py
 import numpy as np
 import pytest
 
@@ -37,3 +38,15 @@ def test_touching_chiplets_of_equal_power_count_as_one():
     q[4:6, 2:4] = 20
     q[4:6, 4:6] = 30
     assert sorted(check_data.parts(q)) == [20, 20, 20, 30]
+    assert check_data.count_parts(q) == {20: 3, 30: 1}
+
+
+def test_shape_needs_the_header_only(tmp_path):
+    with h5py.File(tmp_path / "a.mat", "w") as f:
+        f.create_dataset("data", data=np.ones((5, 7, 1, 64, 64), np.float32))
+    raw = (tmp_path / "a.mat").read_bytes()
+    start = len(raw) - 5 * 7 * 64 * 64 * 4
+    assert start == check_data.HEADER
+    assert check_data.shape_from_header(raw[:start], len(raw)) == (5, 7, 1, 64, 64)
+    with pytest.raises(ValueError):
+        check_data.shape_from_header(raw[:start + 4], len(raw))

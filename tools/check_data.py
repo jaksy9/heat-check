@@ -4,14 +4,16 @@
 
 DATASETS       folder with level2_steady, level3_steady, level4_steady and level5_steady/manifest.json
 ATPLACE/cases  the ten known packages (chiplet sizes and powers), from https://github.com/PKU-IDEA/ATPlace_pub
-NAME, SHA      the private data set and its version. Of the unseen packages (S5) only the shapes are read, from there,
-               without fetching the files.
+NAME, SHA      the private data set and its version. Of the unseen packages (S5) only the first 2,048 bytes of each file are
+               fetched from there. They hold the shape. The values start behind them.
 
 Temperatures are compared with power and cooling on the train part of S4 only.
 """
 import argparse
 import json
 import re
+import tempfile
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import h5py
@@ -23,6 +25,7 @@ CHANNELS = {
     4: ["chiplet_power", "grid_x", "grid_y", "local_thermal_k", "ambient_K", "h_w_m2k", "r_convec_k_per_w"],
 }
 CASES = 10
+HEADER = 2048  # bytes before the first value, the same in every file of the benchmark
 
 
 def read_case(folder: Path, number: int) -> dict:
@@ -59,14 +62,31 @@ def parts(q: np.ndarray) -> list[float]:
     return found
 
 
+def count_parts(q: np.ndarray) -> dict:
+    """How many connected areas each power value has in one power map."""
+    values, counts = np.unique(parts(q), return_counts=True)
+    return dict(zip(values.tolist(), counts.tolist()))
+
+
+def shape_from_header(head: bytes, size: int) -> tuple:
+    """The shape of `data` from the first bytes of a file of `size` bytes. All bytes behind them are left empty."""
+    with tempfile.TemporaryFile() as local:
+        local.write(head)
+        local.truncate(size)
+        with h5py.File(local, "r") as f:
+            if f["data"].id.get_offset() != len(head):
+                raise ValueError("the values do not start right behind the header")
+            return f["data"].shape
+
+
 def unseen_shapes(repo: str, revision: str) -> dict:
-    """Only the shapes of the S5 files. Nothing else of them is read before a rule is frozen."""
+    """The shapes of the S5 files. No value of them is fetched: that waits until a rule is frozen."""
     from huggingface_hub import HfFileSystem
     out = {}
     for name in ("input", "output"):
         path = f"datasets/{repo}@{revision}/datasets/level5_steady/{name}.mat"
-        with HfFileSystem().open(path, "rb", block_size=4096) as remote, h5py.File(remote, "r") as f:
-            out[name] = f["data"].shape
+        with HfFileSystem().open(path, "rb", cache_type="none") as remote:   # any other cache reads ahead, into the values
+            out[name] = shape_from_header(remote.read(HEADER), remote.size)
     return out
 
 
@@ -89,6 +109,7 @@ def main() -> None:
         folder = args.data / f"level{level}_steady"
         with h5py.File(folder / "input.mat") as f, h5py.File(folder / "output.mat") as g:
             say(list(f) == list(g) == ["data"], f"keys {list(f)} {list(g)}, attributes {len(f['data'].attrs)} {len(g['data'].attrs)}")
+            say(f["data"].id.get_offset() == g["data"].id.get_offset() == HEADER, f"the values start behind {HEADER} bytes")
             x, t = f["data"][()], g["data"][()]
         say(x.shape == (15000, len(names), 1, 64, 64), f"input {x.shape} {x.dtype}")
         say(t.shape == (15000, 1, 64, 64), f"output {t.shape} {t.dtype}")
@@ -111,7 +132,7 @@ def main() -> None:
             values &= set(np.unique(mine[:, 0])) == {0.0, *kinds}
             cell = (w / 63) * (h / 63)
             ratio.append(sum(p * (mine[:, 0] == p).sum((1, 2)) * cell / v[0] for p, v in kinds.items()) / case["power"])
-        say(order, "sample i belongs to Case (i mod 10) + 1: grid_x and grid_y run in 64 equal steps from 0 to the interposer size in mm, grid_x along the first axis, for every sample")
+        say(order, "sample i belongs to Case (i mod 10) + 1: grid_x and grid_y are 64 equally spaced points from 0 to the interposer size in mm, grid_x along the first axis, for every sample")
         say(values, "chiplet_power holds 0 and exactly the chiplet powers of the case file, for every case")
         say(areas, "chiplets of equal power have equal area within a case")
         print(f"          total power from covered area / total power of the case file: mean {np.mean(ratio):.3f}, {np.min(ratio):.3f} to {np.max(ratio):.3f}")
@@ -162,12 +183,24 @@ def main() -> None:
         slope = [np.polyfit(ri[j], per_watt[j], 1)[0] for j in fifths]
         print(f"| {k + 1} | {case['power']:.0f} | {rise[i].mean():.1f} | {base[i].mean():.1f} | {base[i].mean() / rise[i].mean():.0%} | {rest} | {slope[0]:.2f}, {slope[-1]:.2f} |")
 
-    print("\n## Can the total power be read from the power map alone? First 1,000 samples of S4 train")
-    first = n[:1000]
-    counted = np.array([sum(parts(x[i, 0])) for i in first])
-    right = np.isclose(counted, power[:1000])
-    print(f"          adding up all cells gives {(x[first, 0].astype(float).sum((1, 2)) / power[:1000]).min():.0f} to {(x[first, 0].astype(float).sum((1, 2)) / power[:1000]).max():.0f} times the total power")
-    print(f"          counting connected areas gives the total power in {right.sum()} of 1000, too little in {(counted < power[:1000] - 1e-6).sum()}, too much in {(counted > power[:1000] + 1e-6).sum()}")
+    print("\n## Can the total power be read from the power maps alone? S4 train")
+    cells = x[n, 0].astype(float).sum((1, 2)) / power
+    print(f"          adding up all cells gives {cells.min():.0f} to {cells.max():.0f} times the total power")
+    with ProcessPoolExecutor() as pool:
+        found = list(pool.map(count_parts, x[n, 0], chunksize=100))
+    counted = np.array([sum(p * c for p, c in one.items()) for one in found])
+    right = np.isclose(counted, power)
+    print(f"          one map, counting connected areas: right in {right.sum()} of {len(n)}, too little in {(counted < power - 1e-6).sum()}, too much in {(counted > power + 1e-6).sum()}")
+    needed = []
+    for k, case in enumerate(cases):
+        most, reached = {}, None
+        for number, one in enumerate(found[k::CASES], 1):
+            for p, c in one.items():
+                most[p] = max(c, most.get(p, 0))
+            if reached is None and np.isclose(sum(p * c for p, c in most.items()), case["power"]):
+                reached = number
+        needed.append(reached if np.isclose(sum(p * c for p, c in most.items()), case["power"]) else None)
+    print(f"          all 1,080 maps of a case, the largest count of each power value: right for {sum(v is not None for v in needed)} of {CASES} cases, first reached after {needed} maps")
 
 
 if __name__ == "__main__":
