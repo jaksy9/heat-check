@@ -71,9 +71,33 @@ def test_inputs_in_another_order_or_unit_are_noticed():
     assert rules.input_problems(celsius)
 
 
+GOOD = {"chiplets": (4, 0), "W per mm2": (0.083, 0.0005), "share of the strongest": (0.6, 0.005), "covered part": (0.044, 0.0005)}
+
+
 def test_power_is_compared_with_the_paper():
     x = package([APART])
     counts = count(x)
-    good = {"chiplets": (4, 0), "W per mm2 of interposer": (0.083, 3), "share of the strongest chiplet": (0.6, 2)}
-    assert rules.power_problems(x, counts, good) == []
-    assert len(rules.power_problems(x, counts, {"chiplets": (5, 0), "share of the strongest chiplet": (0.909, 3)})) == 2
+    assert rules.power_problems(x, counts, GOOD) == []
+    wrong = {"chiplets": (5, 0), "share of the strongest": (0.909, 0.0005), "covered part": (0.681, 0.0141)}
+    assert len(rules.power_problems(x, counts, wrong)) == 3
+
+
+def test_gate_lets_good_packages_through_and_names_the_bad_one(monkeypatch):
+    monkeypatch.setattr(rules, "PUBLISHED", {"Case11": GOOD, "Case15": {"covered part": (0.044, 0.0005)}})
+    x = np.concatenate([package([TOUCHING, APART]), package([APART])])
+    cases = ["Case11"] * 3 + ["Case15"] * 3
+    assert rules.unseen_power(x, cases) == {"Case11": 150, "Case15": 150}
+    x[:3] = package([TOUCHING])                  # one chiplet of Case 11 can no longer be counted
+    with pytest.raises(ValueError, match="Case11: total power.*Case11: chiplets") as problem:
+        rules.unseen_power(x, cases)
+    assert "Case15" not in str(problem.value)
+    x[0, rules.AMBIENT] = 20                     # degrees Celsius
+    with pytest.raises(ValueError, match="Case11: ambient_K"):
+        rules.unseen_power(x, cases)
+    with pytest.raises(ValueError, match="manifest"):
+        rules.unseen_power(x, cases[:-1])
+
+
+def test_every_unseen_package_has_a_check_from_the_paper():
+    assert list(rules.PUBLISHED) == ["Case11", "Case12", "Case13", "Case14", "Case15"]
+    assert all(rules.PUBLISHED.values())

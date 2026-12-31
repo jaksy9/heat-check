@@ -8,13 +8,14 @@ import numpy as np
 POWER, GRID_X, GRID_Y, CONDUCTIVITY, AMBIENT, H, R_CONV = range(7)
 # The two ways to the total power may differ by this part of it. Chosen on the known packages (tools/check_power.py).
 TOLERANCE = 0.03
-# What the benchmark's paper says about the unseen packages (arXiv 2608.23977v5, page 3 and table XII on page 9).
-# Each with its number of decimals. Of Case 15 the paper gives nothing that depends on the power.
+# What the benchmark's paper says about the unseen packages (arXiv 2608.23977v5, page 3 and table XII on page 9), each with
+# the difference that is allowed: half of the last digit, for the covered part 2 % more because the maps are coarse.
 PUBLISHED = {
-    "Case11": {"chiplets": (80, 0)},
-    "Case12": {"W per mm2 of interposer": (0.85, 2)},
+    "Case11": {"chiplets": (80, 0), "covered part": (0.32, 0.0114)},
+    "Case12": {"W per mm2": (0.85, 0.005)},
     "Case13": {"chiplets": (25, 0)},
-    "Case14": {"share of the strongest chiplet": (0.909, 3)},
+    "Case14": {"share of the strongest": (0.909, 0.0005)},
+    "Case15": {"covered part": (0.681, 0.0141)},
 }
 
 
@@ -49,8 +50,8 @@ def chiplets(found: list) -> dict:
              chiplets of this power touch.
     by size  the mean number of covered cells divided by the size of one chiplet, as a second way. That size is the mean
              over the areas of the maps with the largest number, without those above 1.5 times their median (the lower of the
-             two middle ones): such an area is two chiplets in one. It cannot help where most chiplets of a power touch
-             in every map.
+             two middle ones): such an area is two chiplets in one. It cannot help where the chiplets of a power touch in
+             every map, all of them or most.
     """
     out = {}
     for power in sorted({p for one in found for p in one}):
@@ -99,11 +100,12 @@ def input_problems(x: np.ndarray) -> list:
 
 
 def facts(x: np.ndarray, counts: dict) -> dict:
-    """The numbers of a package that the benchmark's paper also gives for some."""
+    """The numbers of a package that the benchmark's paper also gives for some: W per mm2 and covered part of the interposer."""
     power = total_power(counts)[0]
     return {"chiplets": sum(n for n, _ in counts.values()),
-            "W per mm2 of interposer": power / (float(x[0, GRID_X].max()) * float(x[0, GRID_Y].max())),
-            "share of the strongest chiplet": max(counts) / power}
+            "W per mm2": power / (float(x[0, GRID_X].max()) * float(x[0, GRID_Y].max())),
+            "share of the strongest": max(counts) / power,
+            "covered part": float((x[:, POWER] > 0).sum((1, 2)).mean()) / 63 ** 2}   # the cells are size / 63 wide
 
 
 def power_problems(x: np.ndarray, counts: dict, published: dict) -> list:
@@ -113,7 +115,29 @@ def power_problems(x: np.ndarray, counts: dict, published: dict) -> list:
     if abs(by_size / by_count - 1) > TOLERANCE:
         out.append(f"total power is {by_count:.1f} W by the count and {by_size:.1f} W by size")
     mine = facts(x, counts)
-    for name, (value, decimals) in published.items():
-        if round(mine[name], decimals) != value:
+    for name, (value, allowed) in published.items():
+        if abs(mine[name] - value) > allowed + 1e-9:
             out.append(f"{name}: {mine[name]:.4g} here, {value} in the paper")
+    return out
+
+
+def unseen_power(x: np.ndarray, cases: list) -> dict:
+    """The gate before the temperatures of the unseen packages: {case: total power in W}, or a ValueError with every problem.
+
+    `x` is all of S5's input.mat, `cases` the case of every sample from manifest.json. A program that scores S5 calls this
+    first and opens output.mat only after it.
+    """
+    cases, out, problems = np.array(cases), {}, []
+    if len(cases) != len(x) or set(cases) != set(PUBLISHED):
+        raise ValueError(f"{len(x)} samples, {len(cases)} entries in the manifest, packages {sorted(set(cases))}")
+    for case, published in PUBLISHED.items():
+        mine = x[cases == case]
+        found = input_problems(mine)
+        if not found:
+            counts = chiplets([areas(q) for q in mine[:, POWER]])
+            found = power_problems(mine, counts, published)
+            out[case] = total_power(counts)[0]
+        problems += [f"{case}: {text}" for text in found]
+    if problems:
+        raise ValueError("; ".join(problems))
     return out

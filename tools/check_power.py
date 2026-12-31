@@ -26,26 +26,32 @@ def main() -> None:
     ap.add_argument("--data", type=Path, required=True)
     ap.add_argument("--cases", type=Path, required=True)
     args = ap.parse_args()
-    truth = [read_case(args.cases, n)["power"] for n in range(1, CASES + 1)]
+    cases = [read_case(args.cases, n) for n in range(1, CASES + 1)]
+    truth = [c["power"] for c in cases]
     with h5py.File(args.data / "level4_steady" / "input.mat") as f:
         x = f["data"][:VAL, :, 0]
     with ProcessPoolExecutor() as pool:
         found = list(pool.map(rules.areas, x[:, rules.POWER], chunksize=100))
 
-    print("| Case | Chiplets counted | Total power counted (W) | In the case file (W) | By size / by count, train | The same, val | W per mm2 | Share of the strongest |")
-    print("|---:|---:|---:|---:|---:|---:|---:|---:|")
-    problems, known = [], []
+    print("| Case | Chiplets counted | Total power counted (W) | In the case file (W) | By size / by count, train | The same, val | Fewest maps with the full count (one power value) | W per mm2 | Share of the strongest | Covered part | In the case file |")
+    print("|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
+    problems, known, rare = [], [], []
     for k in range(CASES):
         train, val = (rules.chiplets(found[a + k:b:CASES]) for a, b in ((0, TRAIN), (TRAIN, VAL)))
         mine = x[k:TRAIN:CASES]
         (p, size), (pv, sizev) = rules.total_power(train), rules.total_power(val)
         fact = rules.facts(mine, train)
+        rare.append(min(sum(len(one.get(q, [])) == n for one in found[k:TRAIN:CASES]) for q, (n, _) in train.items()))
+        silicon = sum(a * b for _, a, b in cases[k]["chiplets"]) / np.prod(cases[k]["size"])
         known.append(fact)
         problems += [f"Case {k + 1}: {text}" for text in rules.input_problems(mine) + rules.power_problems(mine, train, {})]
         print(f"| {k + 1} | {fact['chiplets']} | {p:.0f} | {truth[k]:.0f} | {size / p:.3f} | {sizev / pv:.3f}{'' if pv == truth[k] else ' (count wrong)'} "
-              f"| {fact['W per mm2 of interposer']:.3f} | {fact['share of the strongest chiplet']:.3f} |")
+              f"| {rare[-1]} of {len(mine)} | {fact['W per mm2']:.3f} | {fact['share of the strongest']:.3f} | {fact['covered part']:.3f} | {silicon:.3f} |")
     print("\nProblems:", problems or "none")
-    print("Largest of the ten packages, to compare with the paper (61 chiplets, 0.745 W/mm2, 69.2 %):", {name: round(max(f[name] for f in known), 4) for name in known[0]})
+    print("Largest of the ten packages, to compare with the paper (61 chiplets, 0.745 W/mm2, 69.2 %, 67.1 % covered):", {name: round(max(f[name] for f in known), 4) for name in known[0]})
+
+    seldom = min(rare) * CASES / TRAIN
+    print(f"If only {seldom:.2%} of the maps show the full count, 1,000 maps drawn at random all miss it with a chance of {(1 - seldom) ** 1000:.2%}")
 
     wrong, stopped, silent, alarm = 0, 0, [0.0], 0
     blocks = [(k, found[k + a * CASES:k + (a + BLOCK) * CASES:CASES]) for k in range(CASES) for a in range(0, TRAIN // CASES - BLOCK + 1, BLOCK)]
