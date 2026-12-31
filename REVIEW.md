@@ -27,7 +27,7 @@ At most three, in one line each. No remarks about style, names or things that `c
 ## Risk
 - **Low:** only texts in `docs/` and `ROADMAP.md`, without scores.
 - **Normal:** code, scripts, tests, pictures, all other texts, also `README.md`.
-- **High:** a score on the unseen packages, a file in `results/`, `docs/rules.md`, `docs/unseen-runs.md`, licences, deleted or moved files, `CLAUDE.md`, `REVIEW.md`, `.claude/`, `.github/`, the fixed commit and fingerprint in `heat_check/__init__.py`, a new or changed task in `ROADMAP.md`.
+- **High:** a score on the unseen packages, a file in `results/`, `docs/rules.md`, `docs/unseen-runs.md`, licences, deleted or moved files, `CLAUDE.md`, `REVIEW.md`, `.claude/`, `.github/`, `tools/check_repo.py` and its test `tests/test_check_repo.py`, the fixed commit and fingerprint in `heat_check/__init__.py`, a new or changed task in `ROADMAP.md`.
 
 The change decides about the risk, not its author. One file of a higher level lifts the whole pull request.
 
