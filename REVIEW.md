@@ -6,7 +6,7 @@ The question is: **would a score, the program or a statement be wrong after the 
 - a score made with another metric than the benchmark's own file at the fixed commit
 - a rule that was fitted, chosen or changed with the unseen packages (S5), or scored there more than once without a line in `docs/unseen-runs.md`
 - a rule that was scored on S5 before it stood in `docs/rules.md` on `main`
-- anything from the unseen packages (S5) other than the shapes of the files and `manifest.json` that was opened before the rule was frozen
+- anything from the unseen packages (S5) other than the shapes of the files and `manifest.json` that was opened before the rule was frozen, except by the one scoring run of another rule that was already frozen, listed in `docs/unseen-runs.md`
 - misses that are left out: a package, a metric, or the place where the networks win
 - a number that cannot be repeated with the command named beside it, or that lacks the commit of the code or the version of the data
 - a statement about physics without a source
