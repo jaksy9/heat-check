@@ -27,7 +27,6 @@ from check_data import CASES, read_case  # noqa: E402
 
 TRAIN, KNOWN = 10800, 12000                                  # S4: train, then val, then test. The test part is not read
 SINK_K, SINK_T = 400.0, 0.0069                               # W/(m K) and m, HotSpot's own hotspot.config
-PUBLISHED = "c * whole spreading resistance"
 NEW = "**c * R_s, its growth (new rule 3)**"
 WIDTHS = [*np.arange(1, 15, 0.5), *np.arange(15, 41, 2.5)]   # mm
 
@@ -135,7 +134,7 @@ def main() -> None:
         "c * R^(1/4)": [r ** 0.25],
         "c * log(R / 0.00087)": [np.log(r / 0.00087)],     # the smallest R of all ten packages, also in "left out"
         "c * sqrt(R) / area^(1/4)": [np.sqrt(r) / area ** 0.25],
-        PUBLISHED: [whole],
+        "c * whole spreading resistance": [whole],
         NEW: [growth(r, width, height)],
         "the same, heatsink 5 mm thick": [growth(r, width, height, t=0.005)],
         "the same, heatsink 9 mm thick": [growth(r, width, height, t=0.009)],
@@ -181,9 +180,9 @@ def main() -> None:
     print("\nEvery metric, left out, mean of the ten packages\n\n| Rest | " + head)
     for name, rows in table.items():
         print(line(name, np.mean(rows, axis=0)))
-    for name in (NEW, PUBLISHED):
+    for name, rows in table.items():
         print(f"\nEvery metric, left out, each package: {name}\n\n| Case | " + head)
-        for n, values in enumerate(table[name], 1):
+        for n, values in enumerate(rows, 1):
             print(line(n, values))
 
     # The best that any rest could do: one free level per sample. a and w are fitted on train without the levels.
