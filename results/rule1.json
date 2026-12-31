@@ -1,0 +1,238 @@
+{
+ "rule": 1,
+ "rule_frozen_at": "716aa1ccc0473acfb537e26ad9b0a154290b040e",
+ "unseen_packages": true,
+ "command": "python -m heat_check.score --rule 1 --data DATASETS --opentherm OPENTHERM --repo NAME --data-revision f8a1db750acc37811bb377bc9fcef209f1b26b5b",
+ "code_commit": "93e6068a53af342f1336a9f534e6f175f3417f64",
+ "data_revision": "f8a1db750acc37811bb377bc9fcef209f1b26b5b",
+ "opentherm_commit": "ed7d3121c981c83316333741b32654c16d277dae",
+ "metrics_sha256": "88d2490f92020494d476f45cd2591403c0c051cdef0ff89ed02164b7f5fcfd40",
+ "data_sha256": {
+  "level4_steady/input.mat": "a90cdae1844ef0dbeb8b85c6cc6c7ac4ba4391a886b09be4e970b1c76f1c9fcd",
+  "level4_steady/output.mat": "9594aa6ddeaeff0c818dfaea44e3761a06ebc9808045bfa5af69c4839c8a64b3",
+  "level5_steady/input.mat": "3672d29eaf627f8ead5db926e7912c508208a2e0c51d97de198ea096b90d0216",
+  "level5_steady/output.mat": "8702b7a71c593c13abe7ebfd98ae2bab3d70ffbaa1fc2d2ef495fdf5686723e7"
+ },
+ "known": {
+  "samples": 3000,
+  "total_power_W": {
+   "Case1": 780.0,
+   "Case2": 370.0,
+   "Case3": 680.0,
+   "Case4": 1535.0,
+   "Case5": 1020.0,
+   "Case6": 852.0,
+   "Case7": 260.0,
+   "Case8": 240.0,
+   "Case9": 1548.0,
+   "Case10": 1006.0
+  },
+  "machine": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+  "ms_per_sample": 0.020110336333345913,
+  "s_per_package_to_count_power": 0.8373004439000056,
+  "scores": {
+   "all": {
+    "rmse": 30.62600361548875,
+    "r2": -0.3408796637247198,
+    "r2_per_sample": -11.583083191190667,
+    "max_absolute_error": 47.537900716145835,
+    "mean_absolute_error": 29.09480224748701,
+    "mape_percent": 7.904582084308252,
+    "pape_percent": 12.397263176624644,
+    "max_temperature_error": 47.537900716145835,
+    "topk50_temperature_difference": 47.10837210917155
+   },
+   "Case1": {
+    "rmse": 30.88929696106418,
+    "r2": -0.7098190429098559,
+    "r2_per_sample": -7.980745366436713,
+    "max_absolute_error": 46.187284037272136,
+    "mean_absolute_error": 29.05995816980799,
+    "mape_percent": 8.022562374700678,
+    "pape_percent": 12.300196205146557,
+    "max_temperature_error": 46.187284037272136,
+    "topk50_temperature_difference": 45.98576360473633
+   },
+   "Case2": {
+    "rmse": 13.581977592620015,
+    "r2": -0.11224021804135909,
+    "r2_per_sample": -3.9550807968949737,
+    "max_absolute_error": 25.99201944986979,
+    "mean_absolute_error": 12.1033942835778,
+    "mape_percent": 3.616989562235771,
+    "pape_percent": 7.532939378098866,
+    "max_temperature_error": 25.99201944986979,
+    "topk50_temperature_difference": 25.806253505452474
+   },
+   "Case3": {
+    "rmse": 28.72176536969279,
+    "r2": -0.6240014231139919,
+    "r2_per_sample": -5.623693618281764,
+    "max_absolute_error": 51.973902791341146,
+    "mean_absolute_error": 26.2633758430928,
+    "mape_percent": 7.275825261688596,
+    "pape_percent": 13.633294490704001,
+    "max_temperature_error": 51.973902791341146,
+    "topk50_temperature_difference": 51.44687575887043
+   },
+   "Case4": {
+    "rmse": 46.81997980681617,
+    "r2": -1.3677646503725152,
+    "r2_per_sample": -9.750525434957257,
+    "max_absolute_error": 69.08549041748047,
+    "mean_absolute_error": 44.49770544248322,
+    "mape_percent": 11.613039446997645,
+    "pape_percent": 17.142531975618954,
+    "max_temperature_error": 69.08549041748047,
+    "topk50_temperature_difference": 68.75024881998694
+   },
+   "Case5": {
+    "rmse": 42.70337781340054,
+    "r2": -0.6241969621362642,
+    "r2_per_sample": -11.735391279933815,
+    "max_absolute_error": 64.90891520182292,
+    "mean_absolute_error": 40.61459908944865,
+    "mape_percent": 10.527501758828405,
+    "pape_percent": 16.003486416311507,
+    "max_temperature_error": 64.90891520182292,
+    "topk50_temperature_difference": 64.46297882080079
+   },
+   "Case6": {
+    "rmse": 29.503290369817137,
+    "r2": -1.148825995410283,
+    "r2_per_sample": -10.130149314445605,
+    "max_absolute_error": 47.89607025146484,
+    "mean_absolute_error": 28.055598106409114,
+    "mape_percent": 7.860267508525564,
+    "pape_percent": 12.825165755604193,
+    "max_temperature_error": 47.89607025146484,
+    "topk50_temperature_difference": 47.350574540201784
+   },
+   "Case7": {
+    "rmse": 15.604722175183037,
+    "r2": 0.002968552593106799,
+    "r2_per_sample": -11.819272880671834,
+    "max_absolute_error": 25.308269856770835,
+    "mean_absolute_error": 14.940589136605462,
+    "mape_percent": 4.3744138604515,
+    "pape_percent": 7.225384388806298,
+    "max_temperature_error": 25.308269856770835,
+    "topk50_temperature_difference": 24.95618829549153
+   },
+   "Case8": {
+    "rmse": 15.744363033220589,
+    "r2": 0.1439028972859976,
+    "r2_per_sample": -17.615932520603284,
+    "max_absolute_error": 23.57932607014974,
+    "mean_absolute_error": 15.283691990276179,
+    "mape_percent": 4.474398567301774,
+    "pape_percent": 6.76192585941354,
+    "max_temperature_error": 23.57932607014974,
+    "topk50_temperature_difference": 23.20596567382812
+   },
+   "Case9": {
+    "rmse": 45.83579874657087,
+    "r2": -1.1945810424773398,
+    "r2_per_sample": -18.576258872306415,
+    "max_absolute_error": 67.31001973470052,
+    "mean_absolute_error": 44.37741436108947,
+    "mape_percent": 11.634487382293045,
+    "pape_percent": 16.76122299078397,
+    "max_temperature_error": 67.31001973470052,
+    "topk50_temperature_difference": 66.57627886555987
+   },
+   "Case10": {
+    "rmse": 36.85546428650189,
+    "r2": -1.0719307936949272,
+    "r2_per_sample": -18.643781827374905,
+    "max_absolute_error": 53.137709350585936,
+    "mean_absolute_error": 35.7516960520794,
+    "mape_percent": 9.64633512005974,
+    "pape_percent": 13.786484305758917,
+    "max_temperature_error": 53.137709350585936,
+    "topk50_temperature_difference": 52.542593206787124
+   }
+  }
+ },
+ "unseen": {
+  "samples": 5000,
+  "total_power_W": {
+   "Case11": 596.3670010566711,
+   "Case12": 1227.5610046386719,
+   "Case13": 148.27250027656555,
+   "Case14": 308.0,
+   "Case15": 339.9197025299072
+  },
+  "machine": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+  "ms_per_sample": 0.016949281600000178,
+  "s_per_package_to_count_power": 0.8617335172000139,
+  "scores": {
+   "all": {
+    "rmse": 21.039310655443483,
+    "r2": 0.322798446884317,
+    "r2_per_sample": -13.892292933932023,
+    "max_absolute_error": 33.84478678588867,
+    "mean_absolute_error": 19.776699447925388,
+    "mape_percent": 5.41399862509488,
+    "pape_percent": 9.065287065498545,
+    "max_temperature_error": 33.84478678588867,
+    "topk50_temperature_difference": 33.26578217004399
+   },
+   "Case11": {
+    "rmse": 15.56787441366221,
+    "r2": -0.5473649497129172,
+    "r2_per_sample": -14.637240144819591,
+    "max_absolute_error": 23.28051119995117,
+    "mean_absolute_error": 14.910784970924258,
+    "mape_percent": 4.44594499862371,
+    "pape_percent": 6.793169813498259,
+    "max_temperature_error": 23.28051119995117,
+    "topk50_temperature_difference": 22.92732909729004
+   },
+   "Case12": {
+    "rmse": 51.93251246213925,
+    "r2": -0.9985131731864081,
+    "r2_per_sample": -21.126930426585304,
+    "max_absolute_error": 69.84499722290039,
+    "mean_absolute_error": 50.63121595899761,
+    "mape_percent": 12.757452545880607,
+    "pape_percent": 16.89191936725843,
+    "max_temperature_error": 69.84499722290039,
+    "topk50_temperature_difference": 69.43703556213373
+   },
+   "Case13": {
+    "rmse": 5.442697188303588,
+    "r2": 0.6456461819157745,
+    "r2_per_sample": -5.80100066093465,
+    "max_absolute_error": 14.198113494873047,
+    "mean_absolute_error": 4.949321140497923,
+    "mape_percent": 1.5412727000926987,
+    "pape_percent": 4.312211701190493,
+    "max_temperature_error": 14.198113494873047,
+    "topk50_temperature_difference": 12.498216474609379
+   },
+   "Case14": {
+    "rmse": 17.42081303870003,
+    "r2": -0.08269201356057687,
+    "r2_per_sample": -1.791662470483068,
+    "max_absolute_error": 42.49168185424805,
+    "mean_absolute_error": 13.86520198135823,
+    "mape_percent": 4.033582268277259,
+    "pape_percent": 11.666217524383601,
+    "max_temperature_error": 42.49168185424805,
+    "topk50_temperature_difference": 42.16130716430661
+   },
+   "Case15": {
+    "rmse": 14.832656174412259,
+    "r2": -0.17211055727463198,
+    "r2_per_sample": -26.104630966837494,
+    "max_absolute_error": 19.408630157470704,
+    "mean_absolute_error": 14.526973187848926,
+    "mape_percent": 4.2917406126001305,
+    "pape_percent": 5.662916921162194,
+    "max_temperature_error": 19.408630157470704,
+    "topk50_temperature_difference": 19.30502255187985
+   }
+  }
+ }
+}
