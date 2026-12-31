@@ -25,7 +25,7 @@ Try every tool once in a cloud session: the tests and the check, fetching the be
 Read the four data sets as the [dataset guide](docs/data.md) describes them. Settle the units: does the mean temperature rise follow total power times convection resistance on the known packages?
 **Done when:** a short note in `docs/data.md` confirms shapes, channel order, sample counts and the split, names the unit of every channel with the evidence, and says what does not match the guide. The temperatures of the unseen packages are not looked at.
 
-### 3. Score rule 1
+### 3. Score rule 1 (the rule is [frozen](docs/rules.md), not scored yet)
 Energy balance: every cell gets ambient temperature plus total power times convection resistance. Nothing is fitted. Freeze it in `docs/rules.md` first.
 **Done when:** one command makes its table for the known packages (S4 test) and the unseen packages (S5, overall and per package), with every metric of the benchmark and the runtime per sample, beside the networks' published scores.
 

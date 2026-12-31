@@ -29,6 +29,11 @@ def result(root: Path, **changes) -> dict:
     return {**GOOD, "opentherm_commit": commit, "metrics_sha256": sha, **changes}
 
 
+def write_rule_1(root: Path, frozen: str) -> None:
+    """Put rule 1 into the copy as frozen or not, whatever its state is in this repository."""
+    (root / "docs" / "rules.md").write_text(f"| Rule | Formula | Fitted | Frozen |\n|---|---|---|---|\n| 1. Energy balance | `T` | none | {frozen} |\n", encoding="utf-8")
+
+
 def test_this_repository_passes():
     assert check_repo.problems() == []
 
@@ -90,6 +95,7 @@ def test_result_with_other_metric_is_caught(tmp_path):
 
 def test_unlisted_run_on_unseen_packages_is_caught(tmp_path):
     root = copy(tmp_path)
+    write_rule_1(root, "not yet")
     (root / "results" / "rule1_unseen.json").write_text(json.dumps(result(root, unseen_packages=True)), encoding="utf-8")
     found = check_repo.problems(root)
     assert any("does not list" in p for p in found)
@@ -101,6 +107,5 @@ def test_listed_and_frozen_run_passes(tmp_path):
     (root / "results" / "rule1_unseen.json").write_text(json.dumps(result(root, unseen_packages=True)), encoding="utf-8")
     runs = root / "docs" / "unseen-runs.md"
     runs.write_text(runs.read_text(encoding="utf-8") + "| 2027-01-02 | 1 | " + "a" * 40 + " | " + "b" * 40 + " | first score | rule1_unseen.json |\n", encoding="utf-8")
-    rules = root / "docs" / "rules.md"
-    rules.write_text(rules.read_text(encoding="utf-8").replace("| none | not yet |", "| none | 2027-01-01, " + "c" * 7 + " |"), encoding="utf-8")
+    write_rule_1(root, "2027-01-01, " + "c" * 40)
     assert check_repo.problems(root) == []
