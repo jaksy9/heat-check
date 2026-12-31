@@ -74,6 +74,19 @@ def test_inputs_in_another_order_or_unit_are_noticed():
 GOOD = {"chiplets": (4, 0), "W per mm2": (0.083, 0.0005), "share of the strongest": (0.6, 0.005), "covered part": (0.044, 0.0005)}
 
 
+@pytest.mark.parametrize("channel, where, value, text", [
+    (rules.POWER, (0, 0, 0), np.nan, "finite"),
+    (rules.AMBIENT, (0, 5, 5), 310, "one value per sample"),
+    (rules.R_CONV, (0,), 0.5, "heatsink area"),
+    (rules.H, (0,), 100, "500 to 20,000"),
+    (rules.CONDUCTIVITY, (0, 0, 0), 5, "conductivity is not 100"),
+])
+def test_each_input_check_notices_its_mistake(channel, where, value, text):
+    x = package([APART])
+    x[(where[0], channel, *where[1:])] = value
+    assert any(text in p for p in rules.input_problems(x))
+
+
 def test_power_is_compared_with_the_paper():
     x = package([APART])
     counts = count(x)
@@ -113,6 +126,7 @@ def test_empty_power_map_is_noticed():
     assert "a power map is empty" in rules.input_problems(package([APART, []]))
 
 
-def test_every_unseen_package_has_a_check_from_the_paper():
-    assert list(rules.PUBLISHED) == ["Case11", "Case12", "Case13", "Case14", "Case15"]
-    assert all(rules.PUBLISHED.values())
+def test_the_numbers_from_the_paper_are_the_ones_on_page_3_and_9():
+    assert {case: {name: value for name, (value, _) in said.items()} for case, said in rules.PUBLISHED.items()} == {
+        "Case11": {"chiplets": 80, "covered part": 0.32}, "Case12": {"W per mm2": 0.85}, "Case13": {"chiplets": 1 + 24},
+        "Case14": {"share of the strongest": 0.909}, "Case15": {"covered part": 0.681}}

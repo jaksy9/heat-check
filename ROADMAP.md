@@ -2,7 +2,7 @@
 
 **Goal.** Find out whether fast temperature predictors for stacked chips can be trusted on chip packages they have never seen.
 
-**What we have.** Nothing scored yet. The benchmark [OpenTherm](https://github.com/Day333/OpenTherm) compares eight neural networks. On packages like the ones they trained on, the best one misses by 0.585 K. On five unseen packages the best one misses by 8.00 K and the second-best family by 17.37 K. No simple physics rule is in that comparison.
+**What we have.** The first rule is scored ([table](results/rule1.md)): with nothing fitted its mean error is 19.78 K on the unseen packages, behind four of the eight networks and ahead of the other four. For the hottest cell seven networks are better. On the known packages it misses by 29.09 K and loses to all eight. The benchmark [OpenTherm](https://github.com/Day333/OpenTherm) compares eight neural networks. On packages like the ones they trained on, the best one misses by 0.585 K. On five unseen packages the best one misses by 8.00 K and the second-best family by 17.37 K. The benchmark itself compares no simple physics rule.
 
 **The approved scope (31 December 2026)**
 - Stage 1: enter simple physics rules into the unseen-package test.
@@ -25,7 +25,7 @@ Try every tool once in a cloud session: the tests and the check, fetching the be
 Read the four data sets as the [dataset guide](docs/data.md) describes them. Settle the units: does the mean temperature rise follow total power times convection resistance on the known packages?
 **Done when:** a short note in `docs/data.md` confirms shapes, channel order, sample counts and the split, names the unit of every channel with the evidence, and says what does not match the guide. The temperatures of the unseen packages are not looked at.
 
-### 3. Score rule 1 (the rule is [frozen](docs/rules.md), not scored yet)
+### 3. Score rule 1 (done, [table](results/rule1.md))
 Energy balance: every cell gets ambient temperature plus total power times convection resistance. Nothing is fitted. Freeze it in `docs/rules.md` first.
 **Done when:** one command makes its table for the known packages (S4 test) and the unseen packages (S5, overall and per package), with every metric of the benchmark and the runtime per sample, beside the networks' published scores.
 
