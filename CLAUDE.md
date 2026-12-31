@@ -11,7 +11,7 @@ Start with [ROADMAP.md](ROADMAP.md), then read what [docs/log.md](docs/log.md) s
 ## The test stays honest
 - Fitted numbers come from the ten known packages only (S4, the `train` part). Choose settings on its `val` part.
 - A rule is written into [docs/rules.md](docs/rules.md) and merged **before** it is scored on the unseen packages (S5). It is scored there once. Every run on S5 gets a line in [docs/unseen-runs.md](docs/unseen-runs.md), also a failed one.
-- Before a rule is frozen, open nothing in `datasets/level5_steady` except the shapes of the files and `manifest.json`. The one scoring run of another rule that is already frozen is allowed.
+- Before a rule is frozen, open nothing in `datasets/level5_steady` except the shapes of the files and `manifest.json`. Allowed is only the one scoring run of another rule that is already frozen, and its repeat: with the same command and commit to check the numbers, or after a run that failed without a score.
 - Scores are made with the benchmark's own `utils/metrics.py`, loaded from its repository at the commit in `heat_check/__init__.py`. Never copy that file into this repository and never write a second version of it.
 - Report misses too: every package, every metric, also where the networks win.
 
