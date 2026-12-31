@@ -34,7 +34,7 @@ CASES = 10                     # known packages; sample i of S4 belongs to Case 
 TRAIN, TEST = 10800, 12000     # S4: samples below TRAIN are train, from TEST on they are test
 METRICS = {"RMSE": "rmse", "MAE": "mean_absolute_error", "R2": "r2", "MaxAE": "max_absolute_error",
            "Peak error": "max_temperature_error", "Top-50 MAE": "topk50_temperature_difference"}   # as in the benchmark's tables
-RULES = {1: rules.rule_1}
+RULES = {1: lambda x, of: rules.rule_1(x, of.power), 2: rules.rule_2, 3: rules.rule_3}   # (samples, their rules.Package)
 FILES = [f"level{level}_steady/{name}.mat" for level in (4, 5) for name in ("input", "output")]
 
 
@@ -103,10 +103,10 @@ def temperatures(folder: Path, first: int, x: np.ndarray) -> np.ndarray:
     return truth
 
 
-def predict(rule, x: np.ndarray, power: np.ndarray) -> tuple:
-    """The temperature maps with the axis the benchmark has for layers, and the mean time per sample in ms, one by one."""
+def predict(rule, x: np.ndarray, of: list) -> tuple:
+    """`of` holds the package of every sample. The temperature maps with the axis the benchmark has for layers, and the mean time per sample in ms, one by one."""
     start = time.perf_counter()
-    maps = [rule(x[i:i + 1], power[i:i + 1]) for i in range(len(x))]
+    maps = [rule(x[i:i + 1], of[i]) for i in range(len(x))]
     return np.concatenate(maps)[:, None], (time.perf_counter() - start) / len(x) * 1000
 
 
@@ -114,13 +114,13 @@ def known(rule, metric, folder: Path) -> dict:
     with h5py.File(folder / "input.mat") as f:
         maps, x = f["data"][:TRAIN, rules.POWER, 0], f["data"][TEST:, :, 0]
     start = time.perf_counter()
-    power = [rules.total_power(rules.chiplets([rules.areas(q) for q in maps[k::CASES]]))[0] for k in range(CASES)]
+    of = [rules.package(maps[k::CASES], *rules.sides(x[k:k + 1])) for k in range(CASES)]
     counting = (time.perf_counter() - start) / CASES
     number = np.arange(TEST, TEST + len(x)) % CASES
-    prediction, ms = predict(rule, x, np.array(power)[number])
+    prediction, ms = predict(rule, x, [of[k] for k in number])
     truth = temperatures(folder, TEST, x)
     cases = np.array([f"Case{n + 1}" for n in number])
-    return {"samples": len(x), "total_power_W": {f"Case{k + 1}": p for k, p in enumerate(power)},
+    return {"samples": len(x), "total_power_W": {f"Case{k + 1}": one.power for k, one in enumerate(of)},
             "machine": machine(), "ms_per_sample": ms, "s_per_package_to_count_power": counting, "scores": scores(metric, prediction, truth, cases)}
 
 
@@ -130,10 +130,13 @@ def unseen(rule, metric, folder: Path, expected: dict) -> dict:
     cases = [entry["case"] for entry in json.loads((folder / "manifest.json").read_text(encoding="utf-8"))]
     with h5py.File(folder / "input.mat") as f:
         x = f["data"][:, :, 0]
-    start = time.perf_counter()
     power = rules.unseen_power(x, cases)                              # raises if a check fails: output.mat stays closed
+    start = time.perf_counter()
+    of = {c: rules.package(x[np.array(cases) == c, rules.POWER], *rules.sides(x[np.array(cases) == c])) for c in power}
     counting = (time.perf_counter() - start) / len(power)
-    prediction, ms = predict(rule, x, np.array([power[c] for c in cases]))
+    if {c: one.power for c, one in of.items()} != power:
+        raise SystemExit("the total powers are not the ones that passed the checks. Nothing is scored.")
+    prediction, ms = predict(rule, x, [of[c] for c in cases])
     must_match(folder.parent, [FILES[3]], expected)
     truth = temperatures(folder, 0, x)
     return {"samples": len(x), "total_power_W": power, "machine": machine(), "ms_per_sample": ms, "s_per_package_to_count_power": counting,
@@ -155,7 +158,7 @@ def table(rule: int, result: dict) -> str:
         out += [line([n, *(f"{v:.3f}" for v in values)]) for n, values in networks.items()]
         out += ["", f"Rule {rule} for each package:", "", line(["Package", "Total power (W)", *METRICS]), "|---|" + "---:|" * (len(METRICS) + 1)]
         out += [line([c, f"{r['total_power_W'][c]:.1f}", *mine(s)]) for c, s in r["scores"].items() if c != "all"]
-        out += ["", f"Time: {r['ms_per_sample']:.3f} ms per sample, one by one; {r['s_per_package_to_count_power']:.1f} s once per package to count its total power{' and to check its inputs' if part == 'unseen' else ''}. On {r['machine']}.", ""]
+        out += ["", f"Time: {r['ms_per_sample']:.3f} ms per sample, one by one; {r['s_per_package_to_count_power']:.1f} s once per package to get its total power and power densities from its maps. On {r['machine']}.", ""]
     if "unseen" in result:
         packages = [f"Case{c}" for c in range(11, 16)]       # the order of the paper's table
         out += ["## RMSE for each unseen package", "", line(["Method", *packages]), "|---|" + "---:|" * len(packages)]
@@ -201,7 +204,7 @@ def main() -> None:
     text = (f"# Rule {args.rule}\n\nMade by `{record['command']}` at commit `{record['code_commit']}`, with the data set at `{args.data_revision}` and the "
             f"benchmark's metric file at `{OPENTHERM_COMMIT}`. The rule: [docs/rules.md](../docs/rules.md). All values in kelvin but R2 (higher is better).\n\n"
             "The networks' scores are the published ones: tables XVII, XVIII and VI of the benchmark's paper (arXiv 2608.23977v5, pages 12, 13 and 6).\n\n"
-            "Read the scores with two things in mind. The rule gets the total power of a package from many of its power maps (1,080 for a known "
+            "Read the scores with two things in mind. The rule gets the total power of a package, and rules 2 and 3 the area of its chiplets, from many of its power maps (1,080 for a known "
             "package, all 1,000 for an unseen one), a network sees only the map of the sample. And the truth is a simplified simulator, so a physics rule has home advantage.\n\n"
             + table(args.rule, result))
     target.write_text(json.dumps(record, indent=1) + "\n", encoding="utf-8")

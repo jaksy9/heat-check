@@ -1,8 +1,16 @@
-"""Rule 1 and the way to the total power, on small made-up packages. No benchmark data is needed."""
+"""The rules and the way to the total power, on small made-up packages. No benchmark data is needed."""
+import sys
+from pathlib import Path
+
 import numpy as np
 import pytest
 
 from heat_check import rules
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+import compare_rests  # noqa: E402
+import fit_rules  # noqa: E402
 
 
 def package(places, samples=3, width=60.0, height=30.0):
@@ -130,3 +138,66 @@ def test_the_numbers_from_the_paper_are_the_ones_on_page_3_and_9():
     assert {case: {name: value for name, (value, _) in said.items()} for case, said in rules.PUBLISHED.items()} == {
         "Case11": {"chiplets": 80, "covered part": 0.32}, "Case12": {"W per mm2": 0.85}, "Case13": {"chiplets": 1 + 24},
         "Case14": {"share of the strongest": 0.909}, "Case15": {"covered part": 0.681}}
+
+
+def test_density_is_power_over_the_area_of_one_chiplet():
+    x = package([TOUCHING, APART])                                 # interposer 60 x 30 mm, cells 60 / 63 x 30 / 63 mm
+    of = rules.package(x[:, rules.POWER], *rules.sides(x))
+    cell = 60 / 63 * 30 / 63
+    assert of.power == 150 and of.density == pytest.approx({20: 20 / (25 * cell), 90: 90 / (100 * cell)})
+    q = rules.densities(x[:, rules.POWER], of.density)
+    assert q.sum((1, 2)) * cell == pytest.approx([150] * 3)        # the maps hold the total power, also where chiplets touch
+
+
+def test_a_power_that_the_package_did_not_show_is_refused():
+    x = package([APART])
+    of = rules.package(x[:, rules.POWER], *rules.sides(x))
+    x[0, rules.POWER, 60, 60] = 7
+    with pytest.raises(ValueError, match="did not show"):
+        rules.rule_3(x, of)
+
+
+def test_blur_and_growth_are_the_ones_that_were_compared():
+    q = np.random.default_rng(0).random((2, 64, 64))
+    assert rules.blur(q, 42.0, 30.0, 5.5) == pytest.approx(compare_rests.blur(q, (42.0, 30.0), 5.5), rel=1e-5)
+    r = np.array([0.001, 0.01, 0.1])
+    assert rules.growth(r, 42.0, 30.0) == pytest.approx(compare_rests.growth(r, 0.042, 0.030), rel=1e-9)
+
+
+def test_rules_2_and_3_written_out_for_one_chiplet():
+    """The formulas of docs/rules.md, cell by cell, with a chiplet of 90 W on 10 x 10 cells."""
+    x = package([[(90, 30, 40, 10)]], samples=2)
+    of = rules.package(x[:, rules.POWER], *rules.sides(x))
+    dx, dy = 60 / 63, 30 / 63
+    r, area, sink = 1 / (2000 * 0.18 ** 2), 0.060 * 0.030, 0.18 ** 2
+    length = np.pi ** 1.5 / 0.18 + 1 / area ** 0.5
+    u, v = np.tanh(length * 0.0069), length * 400 * sink * r
+    r_s = (0.18 - area ** 0.5) / (400 * (np.pi * sink * area) ** 0.5) * v * (1 - u ** 2) / (1 + v * u)
+    for rule, a, w, c in ((rules.rule_2, 146.0, 16.6, 0), (rules.rule_3, 38.36, 5.5, 0.542)):
+        t = rule(x, of)
+        assert t.shape == (2, 64, 64) and t.dtype == np.float32
+        for i, j in ((0, 0), (35, 45), (50, 20)):
+            blurred = sum(90 / (100 * dx * dy) * dx * dy / (2 * np.pi * w ** 2) * np.exp(-(((i - k) * dx) ** 2 + ((j - m) * dy) ** 2) / (2 * w ** 2))
+                          for k in range(30, 40) for m in range(40, 50))
+            assert t[1, i, j] == pytest.approx(301 + 90 * (r + c * r_s) + a * blurred, abs=1e-3)
+
+
+def test_the_fitted_numbers_in_the_text_are_the_ones_in_the_code():
+    rows = {line[2]: line for line in (ROOT / "docs" / "rules.md").read_text(encoding="utf-8").splitlines() if line.startswith(("| 2. ", "| 3. "))}
+    for number, fitted in (("2", rules.RULE_2), ("3", rules.RULE_3)):
+        for name, value in fitted.items():
+            assert f"`{name}` = {value}" in rows[number]
+
+
+def test_fit_finds_the_numbers_it_was_made_with():
+    rng = np.random.default_rng(0)
+    sizes, r_conv = [(40.0, 30.0), (25.0, 25.0), (50.0, 45.0)], rng.random((3, 6)) / 10
+    q = [(rng.random((6, 64, 64)) > 0.7).astype(np.float32) for _ in sizes]
+    rest = [500 * rules.growth(r, *size) for r, size in zip(r_conv, sizes)]
+    y = [(30 * rules.blur(m, *size, 4.3) + (0.5 * z)[:, None, None]).astype(np.float32) for m, size, z in zip(q, sizes, rest)]
+    y[2] += 100                                                    # a package that does not fit, left out below
+    fit = fit_rules.Fit(q, y, sizes)
+    assert fit.best(rest, [0, 1]) == pytest.approx({"a": 30, "w": 4.3, "c": 0.5}, rel=1e-3)
+    assert fit.best(rest, [0, 1, 2]) != pytest.approx({"a": 30, "w": 4.3, "c": 0.5}, rel=1e-2)
+    plain = fit_rules.Fit(q[:2], [30 * rules.blur(m, *size, 4.3) for m, size in zip(q[:2], sizes)], sizes[:2])
+    assert plain.best(None, [0, 1]) == pytest.approx({"a": 30, "w": 4.3}, rel=1e-3)

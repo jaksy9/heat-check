@@ -2,6 +2,8 @@
 
 `x` is a block of samples as the benchmark stores them, without the empty axis: (samples, channels, 64, 64).
 """
+from typing import NamedTuple
+
 import numpy as np
 
 # The seven channels of S4 and S5
@@ -148,3 +150,75 @@ def unseen_power(x: np.ndarray, cases: list) -> dict:
     if problems:
         raise ValueError("; ".join(problems))
     return out
+
+
+# Rules 2 and 3. The numbers in RULE_2 and RULE_3 are fitted by tools/fit_rules.py on the train part of S4.
+SINK_K, SINK_T = 400.0, 0.0069   # W/(m K) and m: the heatsink's conductivity and thickness in HotSpot's own hotspot.config
+RULE_2 = {"a": 146.0, "w": 16.6}              # K mm2/W, mm
+RULE_3 = {"a": 38.36, "w": 5.5, "c": 0.542}   # K mm2/W, mm, no unit
+
+
+class Package(NamedTuple):
+    """What rules 2 and 3 take from many power maps of a package."""
+    power: float    # total power in W, the P of rule 1
+    density: dict   # {power of a chiplet in W: power over its area in W/mm2}
+
+
+def sides(x: np.ndarray) -> tuple:
+    """The two sides of the interposer in mm. All samples of `x` are of one package."""
+    return float(x[0, GRID_X].max()), float(x[0, GRID_Y].max())
+
+
+def package(maps: np.ndarray, width: float, height: float) -> Package:
+    """Total power and power densities of one package from many of its power maps (samples, 64, 64). Sides in mm.
+
+    All chiplets of one power together cover on average so many cells of width / 63 times height / 63. Their number times
+    their power over that area is the density. So the maps hold the total power on average.
+    """
+    found = [areas(q) for q in maps]
+    counts = chiplets(found)
+    cell = width * height / 63 ** 2
+    covered = {p: sum(sum(one.get(p, [])) for one in found) / len(found) * cell for p in counts}
+    return Package(total_power(counts)[0], {p: p * n / covered[p] for p, (n, _) in counts.items()})
+
+
+def densities(maps: np.ndarray, density: dict) -> np.ndarray:
+    """The power maps in W/mm2, 0 where there is no chiplet."""
+    q = np.zeros(maps.shape)
+    for power, value in density.items():
+        q[maps == power] = value
+    if ((q > 0) != (maps > 0)).any():
+        raise ValueError("a map holds a power that the maps of its package did not show")
+    return q
+
+
+def blur(q: np.ndarray, width: float, height: float, w: float) -> np.ndarray:
+    """The maps blurred with a Gaussian of standard deviation `w`. Lengths in mm. Outside the interposer there is no power."""
+    first, second = (np.exp(-0.5 * ((at[:, None] - at) / w) ** 2) * at[1] / (w * np.sqrt(2 * np.pi))
+                     for at in (np.linspace(0, side, 64) for side in (width, height)))
+    return first.astype(q.dtype) @ q @ second.astype(q.dtype)
+
+
+def growth(r_conv, width: float, height: float):
+    """R_s: how much the spreading resistance of the heatsink (K/W) grows from R_conv = 0 to `r_conv`. Sides in mm.
+
+    Lee 1998, equations 1 and 2, minus their value at R_conv = 0 (our own step, docs/rule-3.md).
+    """
+    area, sink = width * height / 1e6, (2 * (width + height) / 1000) ** 2
+    root, root_sink = np.sqrt(area), np.sqrt(sink)
+    per_length = np.pi ** 1.5 / root_sink + 1 / root
+    x, u = per_length * SINK_K * sink * r_conv, np.tanh(per_length * SINK_T)
+    return (root_sink - root) / (SINK_K * np.sqrt(np.pi * sink * area)) * x * (1 - u ** 2) / (1 + x * u)
+
+
+def rule_3(x: np.ndarray, of: Package, a: float = RULE_3["a"], w: float = RULE_3["w"], c: float = RULE_3["c"]) -> np.ndarray:
+    """Energy balance, heatsink spreading and the blurred power map, in kelvin. All samples of `x` are of the package `of`."""
+    width, height = sides(x)
+    ambient, r_conv = x[:, AMBIENT, 0, 0].astype(float), x[:, R_CONV, 0, 0].astype(float)
+    level = ambient + of.power * (r_conv + c * growth(r_conv, width, height))
+    return (level[:, None, None] + a * blur(densities(x[:, POWER], of.density), width, height, w)).astype(np.float32)
+
+
+def rule_2(x: np.ndarray, of: Package, a: float = RULE_2["a"], w: float = RULE_2["w"]) -> np.ndarray:
+    """Energy balance and the blurred power map: rule 3 without heatsink spreading, with an `a` and a `w` of its own."""
+    return rule_3(x, of, a, w, 0.0)
