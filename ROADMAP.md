@@ -30,7 +30,7 @@ Energy balance: every cell gets ambient temperature plus total power times conve
 **Done when:** one command makes its table for the known packages (S4 test) and the unseen packages (S5, overall and per package), with every metric of the benchmark and the runtime per sample, beside the networks' published scores.
 
 ### 4. Fit and score rules 2 and 3
-Rule 2 adds the power map blurred by a heat-spreading kernel (two fitted numbers). Rule 3 adds one constant for the layers between chip and cooler (three in total).
+Rule 2 adds the power map blurred by a heat-spreading kernel (two fitted numbers). Rule 3 adds how much the spreading resistance of the heatsink grows with `R_conv`: a published formula with one fitted factor (three in total, [how it was chosen](docs/rule-3.md)).
 **Done when:** both are fitted on the known packages only, frozen in `docs/rules.md`, and then scored once like rule 1.
 
 ### 5. Write-up
@@ -42,4 +42,4 @@ Rule 2 adds the power map blurred by a heat-spreading kernel (two fitted numbers
 ## Ideas
 Not decided. Add one line each.
 - Offer the scores to the maintainers of the benchmark. Only jaksy9 decides this.
-- Rule 3 with a rest that depends on `R_conv` and the package size in place of one constant. Task 2 found that the rest is not constant. Only jaksy9 decides this, before task 4.
+- A rule with a fourth fitted number: a second factor in the rest of rule 3 brings 3.13 K in place of 3.63 K on known packages left out of the fit ([rule-3.md](docs/rule-3.md)). README.md promises at most three. Only jaksy9 decides this.
