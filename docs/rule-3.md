@@ -5,7 +5,7 @@ Task 2 found that the constant in rule 3 is not constant. jaksy9 decided on 31 D
 **In short.** The constant `c` becomes `c * R_s`. `R_s` follows from the convection resistance and the package size by a published formula ([in full](rules.md)). The rule keeps three fitted numbers. On known packages that were left out of the fit, the mean error falls from 6.63 to 3.63 K, and it falls for each of the ten.
 
 ## Where the formula comes from
-The heat enters the heatsink on a smaller area than the one that is cooled, and has to spread sideways first. That costs a resistance on top of `R_conv`. It depends on `R_conv` itself: the better the cooling, the less far the heat spreads.
+The heat enters the heatsink on a smaller area than the one that is cooled, and has to spread sideways first. That costs a resistance on top of `R_conv`. It depends on `R_conv` itself: by equation 1 it grows with it and levels off.
 - **Formula:** [S. Lee, Calculating Spreading Resistance in Heat Sinks](https://www.electronics-cooling.com/1998/01/calculating-spreading-resistance-in-heat-sinks/), Electronics Cooling, January 1998, equations 1 and 2 (a web page without page numbers). Heat source: the interposer, `A = W * H`. Plate: the heatsink. It gives the hottest point; Lee says about 5 % accuracy for sides up to 2.5 to 1. Known packages: up to 1.2 to 1.
 - **Second source:** [Yovanovich, Culham and Teertstra](https://uwaterloo.ca/microelectronics-heat-transfer-laboratory/sites/default/files/uploads/documents/spreading_resistance_1-mhtl98-2.pdf), IEEE Transactions on Components, Packaging, and Manufacturing Technology A 21(1), 1998: the same formula for round plates, page 172, equations 28 and 29, and page 173, equation 30, "within ±10 %" of the exact solution.
 - **`R_s` is the formula minus its value at `R_conv = 0`.** Our own step, not from the sources. The reason we see: the blurred power map already gives every package a part of its level that does not depend on `R_conv`. The whole formula has such a part too, and one factor cannot fit both. Without that part the error is smaller for all ten packages (table).
@@ -52,7 +52,7 @@ The fit gives `w` = 5.5 mm, `a` = 38.3 K mm²/W and `c` = 0.543. They are fitted
 - **The winner of many tries looks a little too good.** The forms were compared on the same `val` samples that the table shows.
 - **Much of what is left is pattern, not level.** With the best possible level for every single sample, which no rule can know, the blurred power map still misses by 2.70 K.
 - **A fourth number would help a little:** 3.13 in place of 3.63 K. README.md promises at most three, so it is only an idea in the [roadmap](../ROADMAP.md).
-- **The heatsink's thickness and conductivity are not confirmed for the benchmark.** With 5 or 9 mm in place of 6.9 the error changes by at most 0.12 K. The copper spreader under the heatsink is not in the formula.
+- **The heatsink's thickness and conductivity are not confirmed for the benchmark.** With 5 or 9 mm in place of 6.9 the error changes by at most 0.12 K. The spreader between package and heatsink is not in the formula.
 - **Tried once, outside the command, and worse:** fitting the heatsink's conductivity or its thickness in place of the factor `c`.
 
 ## Still open until rules 2 and 3 are frozen
