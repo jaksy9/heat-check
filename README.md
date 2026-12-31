@@ -17,11 +17,13 @@ All three rules are scored. Rule 1 is an energy balance with nothing fitted: amb
 | Rule 1 | 19.78 | 29.09 |
 | Worst network | 39.36 | 3.90 |
 
-**On the unseen packages** rules 2 and 3 beat all eight networks in each of the six metrics that the benchmark reports. Not on every single package: on Case 12 two networks have a smaller RMSE than rule 3 (5.12 K; U-Net 3.25, SAU-FNO 4.71) and three a smaller one than rule 2 (9.71 K). On Case 11 two are better than rule 2. The paper gives only the RMSE for each package.
+**On the unseen packages** rules 2 and 3 beat all eight networks in each of the six metrics that the benchmark reports. Not on every single package: on Case 12 two networks have a smaller RMSE than rule 3 (5.12 K; U-Net 3.25, SAU-FNO 4.71) and three a smaller one than rule 2 (9.71 K). On Case 11 two are better than rule 2, on Case 14 the best network is level with it (7.50 and 7.49 K). The paper gives only the RMSE for each package.
 
-**On the known packages** the networks win. All eight beat rules 1 and 2 in every metric, and seven of the eight beat rule 3.
+There rule 1 loses to four of the eight networks in the mean error, to five for the worst cell and to seven for the hottest cell. On Case 13 it beats every network, on Case 12 it is worse than all of them (51.93 K).
 
-**The comparison is not even.** A rule gets the total power and the chiplet areas of a package from many of its power maps; a network sees only one map at a time. On the known packages that is worth 7.2 K for rule 3 and 5.6 K for rule 2, more than their lead over the best network on the unseen ones (5.8 and 3.2 K). So it is open whether they would still win with one map ([details](docs/one-map.md)). And the truth is a simulator built on the same physics ([more](#what-a-result-will-not-show)).
+**On the known packages** the networks win. All eight beat rules 1 and 2 in every metric, and seven of the eight beat rule 3. The known packages have more power (829 W on average, the unseen ones 524 W), so the two columns of the table cannot be compared in kelvin.
+
+**The comparison is not even.** A rule gets the total power and the chiplet areas of a package from many of its power maps; a network sees only one map at a time. With one map, rule 3 gets 7.5 to 10.6 K on the known packages in place of 3.45 K, depending on how the map is read. Whether rules 2 and 3 would still beat the best network on the unseen packages with one map is open ([details](docs/one-map.md)). And the truth is a simulator built on the same physics ([more](#what-a-result-will-not-show)).
 
 Every metric, package and network: [rule 1](results/rule1.md), [rule 2](results/rule2.md), [rule 3](results/rule3.md). Three more that the benchmark's metric file returns are in the `.json` files beside them.
 
