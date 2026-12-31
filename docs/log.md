@@ -3,7 +3,7 @@
 One or two lines each. Newest first. Numbers and details are behind the links.
 
 ## Did not help, do not repeat without a new reason
-- **31 Dec 2026: a rest in rule 3 that is one constant or depends on the package size alone.** Known packages left out of the fit are missed by 6.6 to 7.7 K, almost as without any rest. What helps is a rest that grows with `R_conv`: 3.6 K with the published formula for heat spreading in a heatsink. See [rule-3.md](rule-3.md).
+- **31 Dec 2026: a rest in rule 3 that is one constant or depends on the package size alone.** Known packages left out of the fit are missed by 6.6 to 7.7 K, almost as without any rest. What helps is a rest that grows with `R_conv`: 4.3 K with a published formula for heat spreading in a heatsink, 3.6 K with that formula minus its value at `R_conv = 0`, our own step. See [rule-3.md](rule-3.md).
 - **31 Dec 2026: reading only the shape of a remote file with the usual cache.** It reads ahead and fetched the first 514 values of each S5 file as well, unseen and unused. `unseen_shapes` in `tools/check_data.py` fetches the header alone.
 
 ## Learned

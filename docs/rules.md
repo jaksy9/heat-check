@@ -4,14 +4,14 @@ A rule stands here, on `main`, **before** it is scored on the unseen packages. A
 
 Words used below: `T_amb` is the ambient temperature, `P` the total power of the package, `R_conv` the convection resistance, `q` the power map, and `G(w) * q` the power map blurred with a Gaussian of width `w`. Which channel holds what, and in which unit, is settled in task 2 ([data.md](data.md)).
 
-Only in rule 3: `R_s` is the part of the heatsink's spreading resistance that grows with `R_conv`, in K/W. `A = W * H` is the area of the interposer in m² (`W` and `H` are the largest values of channels 1 and 2), `A_sink = (2 * (W + H))²` that of the heatsink, `k` = 400 W/(m K) and `t` = 0.0069 m its conductivity and thickness:
+Only in rule 3: `R_s` is the part of the heatsink's spreading resistance that grows with `R_conv`, in K/W. `W` and `H` are the sides of the interposer in m: the largest values of channels 1 and 2, which are in mm, divided by 1000. `A = W * H` is its area, `A_sink = (2 * (W + H))²` that of the heatsink, `k` = 400 W/(m K) and `t` = 0.0069 m its conductivity and thickness:
 
     L   = π^1.5 / √A_sink + 1 / √A
     x   = L * k * A_sink * R_conv
     u   = tanh(L * t)
     R_s = (√A_sink - √A) / (k * √(π * A_sink * A)) * x * (1 - u²) / (1 + x * u)
 
-The source, the comparison with other forms and what is not sure: [rule-3.md](rule-3.md).
+The factor `c` has no unit. In rule 3 `w` is the standard deviation of the Gaussian in mm, `q` is in W/mm² and `a` in K mm²/W. The source, our own step in it, the comparison with other forms and what is not sure: [rule-3.md](rule-3.md).
 
 | Rule | Temperature of a cell | Fitted numbers | Frozen (date, commit) |
 |---|---|---|---|
