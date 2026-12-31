@@ -50,9 +50,10 @@ The first line of the review has exactly this form:
 Then at most ten lines: what changes, what was checked and how, what could not be checked, what is still open.
 
 ## Who merges
-By the verdict: `MERGE` is merged, `HOLD` is not, `YOUR DECISION` gets an answer from jaksy9 first. The risk that the verdict names decides who merges:
-- **Low and normal:** the thread that made the pull request. The verdict must be for its newest commit, the checks on GitHub must be green, and there must be no conflict with `main`.
-- **High:** only jaksy9, after both reviews.
+By the verdict: `MERGE` is merged, `HOLD` is not, `YOUR DECISION` gets an answer from jaksy9 first. The thread that made the pull request merges it, at every risk level, when all of this is true:
+- The verdict is `MERGE` and for the newest commit. High risk needs that from both reviews.
+- The checks on GitHub are green.
+- There is no conflict with `main`.
 
 The reviewer never merges.
 
