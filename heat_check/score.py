@@ -1,18 +1,22 @@
 """Score a frozen rule on the known packages (S4 test) and once on the unseen ones (S5), beside the networks' published scores.
 
-    python -m heat_check.score --rule 1 --data DATASETS --opentherm OPENTHERM --data-revision SHA [--known-only]
+    python -m heat_check.score --rule 1 --data DATASETS --opentherm OPENTHERM --repo NAME --data-revision SHA [--known-only]
 
-DATASETS    folder with level4_steady and level5_steady, fetched at the version SHA of the data set
+DATASETS    folder with level4_steady and level5_steady
+NAME, SHA   the private data set and its version. The files in DATASETS are compared with the fingerprints it names.
 OPENTHERM   a clone of the benchmark at the commit in heat_check/__init__.py; its utils/metrics.py makes every score
 --known-only  opens nothing of S5 and writes nothing. For trying things out.
 
-A full run needs a clean repository, because the result names its commit. It writes results/rule<N>.json and results/rule<N>.md.
-Of S5 it opens input.mat and manifest.json first. output.mat stays closed until `rules.unseen_power` lets it pass.
+A full run needs a clean repository, because the result names its commit. It writes results/rule<N>.json and results/rule<N>.md,
+and refuses if they are there already: a rule is scored on S5 once. A repeat that only checks the numbers runs at the commit
+that the result names. Of S5 it opens input.mat and manifest.json first. output.mat stays closed until `rules.unseen_power`
+lets it pass.
 """
 import argparse
 import hashlib
 import importlib.util
 import json
+import platform
 import re
 import subprocess
 import sys
@@ -31,6 +35,7 @@ TRAIN, TEST = 10800, 12000     # S4: samples below TRAIN are train, from TEST on
 METRICS = {"RMSE": "rmse", "MAE": "mean_absolute_error", "R2": "r2", "MaxAE": "max_absolute_error",
            "Peak error": "max_temperature_error", "Top-50 MAE": "topk50_temperature_difference"}   # as in the benchmark's tables
 RULES = {1: rules.rule_1}
+FILES = [f"level{level}_steady/{name}.mat" for level in (4, 5) for name in ("input", "output")]
 
 
 def git(folder: Path, *words: str) -> str:
@@ -40,6 +45,25 @@ def git(folder: Path, *words: str) -> str:
 def sha256(path: Path) -> str:
     with open(path, "rb") as f:
         return hashlib.file_digest(f, "sha256").hexdigest()
+
+
+def fingerprints(repo: str, revision: str) -> dict:
+    """The SHA-256 that this version of the data set names for the four files, without opening them."""
+    from huggingface_hub import HfApi
+    return {f.path.removeprefix("datasets/"): f.lfs.sha256 for f in HfApi().get_paths_info(repo, [f"datasets/{name}" for name in FILES], revision=revision, repo_type="dataset")}
+
+
+def must_match(data: Path, names: list, expected: dict) -> None:
+    for name in names:
+        if sha256(data / name) != expected[name]:
+            raise SystemExit(f"{name} is not the file of this version of the data set")
+
+
+def machine() -> str:
+    try:
+        return re.search(r"^model name\s*: (.*)$", Path("/proc/cpuinfo").read_text(encoding="utf-8"), re.M).group(1)
+    except (OSError, AttributeError):
+        return platform.processor() or "unknown"
 
 
 def benchmark_metric(opentherm: Path):
@@ -57,7 +81,7 @@ def frozen_commit(rule: int, text: str) -> str:
     """The commit that docs/rules.md names for a rule."""
     row = re.search(rf"^\| {rule}\. .*`([0-9a-f]{{40}})` \|$", text, re.M)
     if not row:
-        raise SystemExit(f"rule {rule} is not frozen in docs/rules.md")
+        raise SystemExit(f"rule {rule} is not frozen in docs/rules.md on main")
     return row.group(1)
 
 
@@ -68,6 +92,15 @@ def scores(metric, prediction: np.ndarray, truth: np.ndarray, cases: np.ndarray)
         return {name.removeprefix("/"): value for name, value in out.items()}
 
     return {"all": one(slice(None)), **{str(c): one(cases == c) for c in dict.fromkeys(cases.tolist())}}
+
+
+def temperatures(folder: Path, first: int, x: np.ndarray) -> np.ndarray:
+    """The true temperatures from sample `first` on, if they fit the inputs `x`: finite, and nowhere below ambient."""
+    with h5py.File(folder / "output.mat") as f:
+        truth = f["data"][first:]
+    if truth.shape != (len(x), 1, 64, 64) or not np.isfinite(truth).all() or (truth[:, 0] < x[:, rules.AMBIENT] - 0.01).any():
+        raise SystemExit(f"{folder.name}/output.mat: another shape, a missing number or a cell colder than ambient. Nothing is scored.")
+    return truth
 
 
 def predict(rule, x: np.ndarray, power: np.ndarray) -> tuple:
@@ -85,14 +118,13 @@ def known(rule, metric, folder: Path) -> dict:
     counting = (time.perf_counter() - start) / CASES
     number = np.arange(TEST, TEST + len(x)) % CASES
     prediction, ms = predict(rule, x, np.array(power)[number])
-    with h5py.File(folder / "output.mat") as f:
-        truth = f["data"][TEST:]
+    truth = temperatures(folder, TEST, x)
     cases = np.array([f"Case{n + 1}" for n in number])
     return {"samples": len(x), "total_power_W": {f"Case{k + 1}": p for k, p in enumerate(power)},
-            "ms_per_sample": ms, "s_per_package_to_count_power": counting, "scores": scores(metric, prediction, truth, cases)}
+            "machine": machine(), "ms_per_sample": ms, "s_per_package_to_count_power": counting, "scores": scores(metric, prediction, truth, cases)}
 
 
-def unseen(rule, metric, folder: Path) -> dict:
+def unseen(rule, metric, folder: Path, expected: dict) -> dict:
     if not (folder / "output.mat").is_file():
         raise SystemExit("level5_steady/output.mat is missing")       # said before anything of S5 is opened
     cases = [entry["case"] for entry in json.loads((folder / "manifest.json").read_text(encoding="utf-8"))]
@@ -102,9 +134,9 @@ def unseen(rule, metric, folder: Path) -> dict:
     power = rules.unseen_power(x, cases)                              # raises if a check fails: output.mat stays closed
     counting = (time.perf_counter() - start) / len(power)
     prediction, ms = predict(rule, x, np.array([power[c] for c in cases]))
-    with h5py.File(folder / "output.mat") as f:
-        truth = f["data"][()]
-    return {"samples": len(x), "total_power_W": power, "ms_per_sample": ms, "s_per_package_to_count_power": counting,
+    must_match(folder.parent, [FILES[3]], expected)
+    truth = temperatures(folder, 0, x)
+    return {"samples": len(x), "total_power_W": power, "machine": machine(), "ms_per_sample": ms, "s_per_package_to_count_power": counting,
             "scores": scores(metric, prediction, truth, np.array(cases))}
 
 
@@ -123,9 +155,9 @@ def table(rule: int, result: dict) -> str:
         out += [line([n, *(f"{v:.3f}" for v in values)]) for n, values in networks.items()]
         out += ["", f"Rule {rule} for each package:", "", line(["Package", "Total power (W)", *METRICS]), "|---|" + "---:|" * (len(METRICS) + 1)]
         out += [line([c, f"{r['total_power_W'][c]:.1f}", *mine(s)]) for c, s in r["scores"].items() if c != "all"]
-        out += ["", f"Time: {r['ms_per_sample']:.3f} ms per sample, one by one; {r['s_per_package_to_count_power']:.1f} s once per package to count its total power.", ""]
+        out += ["", f"Time: {r['ms_per_sample']:.3f} ms per sample, one by one; {r['s_per_package_to_count_power']:.1f} s once per package to count its total power{' and to check its inputs' if part == 'unseen' else ''}. On {r['machine']}.", ""]
     if "unseen" in result:
-        packages = [c for c in result["unseen"]["scores"] if c != "all"]
+        packages = [f"Case{c}" for c in range(11, 16)]       # the order of the paper's table
         out += ["## RMSE for each unseen package", "", line(["Method", *packages]), "|---|" + "---:|" * len(packages)]
         out += [line([name, *(f"{result['unseen']['scores'][c]['rmse']:.2f}" for c in packages)])]
         out += [line([n, *(f"{v:.2f}" for v in values)]) for n, values in PACKAGES.items()] + [""]
@@ -137,38 +169,43 @@ def main() -> None:
     ap.add_argument("--rule", type=int, choices=RULES, required=True)
     ap.add_argument("--data", type=Path, required=True)
     ap.add_argument("--opentherm", type=Path, required=True)
+    ap.add_argument("--repo", required=True)
     ap.add_argument("--data-revision", required=True)
     ap.add_argument("--known-only", action="store_true")
     args = ap.parse_args()
     if not re.fullmatch("[0-9a-f]{40}", args.data_revision):
         raise SystemExit("--data-revision is not a full version")
-    frozen = frozen_commit(args.rule, (ROOT / "docs" / "rules.md").read_text(encoding="utf-8"))
+    frozen = frozen_commit(args.rule, git(ROOT, "show", "origin/main:docs/rules.md"))
     if git(ROOT, "diff", frozen, "--", "heat_check/rules.py"):
         raise SystemExit(f"heat_check/rules.py is not the frozen one of commit {frozen}")
-    if not args.known_only and git(ROOT, "status", "--porcelain"):
-        raise SystemExit("commit first: the result names the commit it was made with")
-    metric, rule = benchmark_metric(args.opentherm), RULES[args.rule]
+    commit, target = git(ROOT, "rev-parse", "HEAD"), ROOT / "results" / f"rule{args.rule}.json"
+    if not args.known_only:
+        if target.exists():
+            raise SystemExit(f"{target.name} is there already: a rule is scored on the unseen packages once")
+        if git(ROOT, "status", "--porcelain"):
+            raise SystemExit("commit first: the result names the commit it was made with")
+    metric, rule, expected = benchmark_metric(args.opentherm), RULES[args.rule], fingerprints(args.repo, args.data_revision)
 
+    must_match(args.data, FILES[:2], expected)
     result = {"known": known(rule, metric, args.data / "level4_steady")}
     if args.known_only:
         print(table(args.rule, result))
         return
-    result["unseen"] = unseen(rule, metric, args.data / "level5_steady")
-    files = [f"level{level}_steady/{name}.mat" for level in (4, 5) for name in ("input", "output")]
+    must_match(args.data, FILES[2:3], expected)
+    result["unseen"] = unseen(rule, metric, args.data / "level5_steady", expected)
     record = {
         "rule": args.rule, "rule_frozen_at": frozen, "unseen_packages": True,
-        "command": f"python -m heat_check.score --rule {args.rule} --data DATASETS --opentherm OPENTHERM --data-revision {args.data_revision}",
-        "code_commit": git(ROOT, "rev-parse", "HEAD"), "data_revision": args.data_revision,
-        "opentherm_commit": OPENTHERM_COMMIT, "metrics_sha256": OPENTHERM_METRICS_SHA256,
-        "data_sha256": {name: sha256(args.data / name) for name in files}, **result}
+        "command": f"python -m heat_check.score --rule {args.rule} --data DATASETS --opentherm OPENTHERM --repo NAME --data-revision {args.data_revision}",
+        "code_commit": commit, "data_revision": args.data_revision,
+        "opentherm_commit": OPENTHERM_COMMIT, "metrics_sha256": OPENTHERM_METRICS_SHA256, "data_sha256": expected, **result}
     text = (f"# Rule {args.rule}\n\nMade by `{record['command']}` at commit `{record['code_commit']}`, with the data set at `{args.data_revision}` and the "
             f"benchmark's metric file at `{OPENTHERM_COMMIT}`. The rule: [docs/rules.md](../docs/rules.md). All values in kelvin but R2 (higher is better).\n\n"
             "The networks' scores are the published ones: tables XVII, XVIII and VI of the benchmark's paper (arXiv 2608.23977v5, pages 12, 13 and 6).\n\n"
-            "Read the scores with two things in mind. The rule gets the total power of a package from all of its power maps, a network sees only the map "
-            "of the sample. And the truth is a simplified simulator, so a physics rule has home advantage.\n\n"
+            "Read the scores with two things in mind. The rule gets the total power of a package from many of its power maps (1,080 for a known "
+            "package, all 1,000 for an unseen one), a network sees only the map of the sample. And the truth is a simplified simulator, so a physics rule has home advantage.\n\n"
             + table(args.rule, result))
-    (ROOT / "results" / f"rule{args.rule}.json").write_text(json.dumps(record, indent=1) + "\n", encoding="utf-8")
-    (ROOT / "results" / f"rule{args.rule}.md").write_text(text, encoding="utf-8")
+    target.write_text(json.dumps(record, indent=1) + "\n", encoding="utf-8")
+    target.with_suffix(".md").write_text(text, encoding="utf-8")
     print(text)
 
 

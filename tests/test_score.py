@@ -42,20 +42,23 @@ def samples(n):
 
 
 def test_unseen_temperatures_stay_closed_when_a_check_fails(tmp_path, opened):
-    write(tmp_path / "s5", samples(2), np.full((2, 64, 64), 310.0), ["Case11", "Case15"])
+    write(tmp_path / "level5_steady", samples(2), np.full((2, 64, 64), 310.0), ["Case11", "Case15"])
     opened.clear()
     with pytest.raises(ValueError, match="1000 for each"):
-        score.unseen(rules.rule_1, fake_metric, tmp_path / "s5")
+        score.unseen(rules.rule_1, fake_metric, tmp_path / "level5_steady", {})
     assert opened == ["input.mat"]
 
 
 def test_unseen_packages_are_scored_one_by_one_after_the_checks(tmp_path, opened, monkeypatch):
-    write(tmp_path / "s5", samples(3), np.full((3, 64, 64), 311.0), ["Case11", "Case11", "Case15"])
+    write(tmp_path / "level5_steady", samples(3), np.full((3, 64, 64), 311.0), ["Case11", "Case11", "Case15"])
     opened.clear()
     monkeypatch.setattr(rules, "unseen_power", lambda x, cases: opened.append("checks") or {"Case11": 100, "Case15": 80})
-    out = score.unseen(rules.rule_1, fake_metric, tmp_path / "s5")
+    good = {score.FILES[3]: score.sha256(tmp_path / score.FILES[3])}
+    out = score.unseen(rules.rule_1, fake_metric, tmp_path / "level5_steady", good)
     assert opened == ["input.mat", "checks", "output.mat"]
     assert [out["scores"][c]["rmse"] for c in ("all", "Case11", "Case15")] == pytest.approx([5 / 3, 1, 3], abs=1e-4)
+    with pytest.raises(SystemExit, match="not the file of this version"):
+        score.unseen(rules.rule_1, fake_metric, tmp_path / "level5_steady", {score.FILES[3]: "0" * 64})
 
 
 def test_known_packages_get_their_power_from_train_and_are_scored_on_test(tmp_path, monkeypatch):
@@ -89,8 +92,86 @@ def test_another_metric_file_is_refused(tmp_path):
 
 def test_table_shows_every_metric_and_package_and_every_network():
     one = {key: 1.0 for key in score.METRICS.values()}
-    part = {"samples": 5000, "ms_per_sample": 0.1, "s_per_package_to_count_power": 1.0, "total_power_W": {f"Case{c}": 9.0 for c in range(11, 16)},
+    part = {"samples": 5000, "machine": "m", "ms_per_sample": 0.1, "s_per_package_to_count_power": 1.0, "total_power_W": {f"Case{c}": 9.0 for c in range(11, 16)},
             "scores": {"all": one, **{f"Case{c}": one for c in range(11, 16)}}}
     text = score.table(1, {"unseen": part})
     for words in (*score.METRICS, *score.UNSEEN, *part["total_power_W"], "8.003", "94.58"):
         assert words in text
+
+
+def test_the_split_is_the_one_of_the_benchmark():
+    assert (score.CASES, score.TRAIN, score.TEST) == (10, 10800, 12000)
+
+
+@pytest.mark.parametrize("wrong", [np.nan, 26.85, 299.9])     # missing, in degrees Celsius, colder than ambient
+def test_temperatures_without_sense_are_not_scored(tmp_path, wrong):
+    t = np.full((2, 64, 64), 310.0)
+    t[1, 3, 3] = wrong
+    write(tmp_path / "level5_steady", samples(2), t)
+    with pytest.raises(SystemExit, match="Nothing is scored"):
+        score.temperatures(tmp_path / "level5_steady", 0, samples(2))
+
+
+@pytest.fixture
+def program(tmp_path, monkeypatch):
+    """The program in a small repository of its own, with a frozen rule 1 on main. Scores and data are stand-ins."""
+    root, called = tmp_path / "repo", []
+    for name in ("docs", "heat_check", "results"):
+        (root / name).mkdir(parents=True)
+    run = lambda *words: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *words], cwd=root, check=True, capture_output=True, text=True).stdout.strip()   # noqa: E731
+    (root / "heat_check" / "rules.py").write_text("frozen\n", encoding="utf-8")
+    run("init", "-q")
+    run("add", "-A")
+    run("commit", "-q", "-m", "code")
+    (root / "docs" / "rules.md").write_text(f"| 1. Energy balance | `T` | none | today, `{run('rev-parse', 'HEAD')}` |\n", encoding="utf-8")
+    run("add", "-A")
+    run("commit", "-q", "-m", "frozen")
+    run("update-ref", "refs/remotes/origin/main", "HEAD")
+    one = {key: 1.0 for key in score.METRICS.values()}
+    part = lambda cases: {"samples": 1, "machine": "m", "ms_per_sample": 0.1, "s_per_package_to_count_power": 1.0,   # noqa: E731
+                          "total_power_W": dict.fromkeys(cases, 9.0), "scores": {"all": one, **dict.fromkeys(cases, one)}}
+    monkeypatch.setattr(score, "ROOT", root)
+    monkeypatch.setattr(score, "benchmark_metric", lambda path: fake_metric)
+    monkeypatch.setattr(score, "fingerprints", lambda repo, revision: dict.fromkeys(score.FILES, "0" * 64))
+    monkeypatch.setattr(score, "must_match", lambda data, names, expected: called.extend(names))
+    monkeypatch.setattr(score, "known", lambda *rest: called.append("known") or part(["Case1"]))
+    monkeypatch.setattr(score, "unseen", lambda *rest: called.append("unseen") or part([f"Case{c}" for c in range(11, 16)]))
+
+    def start(*more):
+        called.clear()
+        monkeypatch.setattr("sys.argv", ["score", "--rule", "1", "--data", "d", "--opentherm", "o", "--repo", "n", "--data-revision", "b" * 40, *more])
+        score.main()
+        return called
+    return root, run, start, called
+
+
+def test_full_run_writes_the_result_once(program):
+    root, run, start, called = program
+    assert start() == [*score.FILES[:2], "known", score.FILES[2], "unseen"]
+    record = json.loads((root / "results" / "rule1.json").read_text(encoding="utf-8"))
+    assert record["code_commit"] == run("rev-parse", "HEAD") and record["data_revision"] == "b" * 40 and record["unseen_packages"] is True
+    assert "Therm-FM-T" in (root / "results" / "rule1.md").read_text(encoding="utf-8")
+    run("add", "-A")
+    run("commit", "-q", "-m", "result")
+    with pytest.raises(SystemExit, match="once"):
+        start()
+    assert called == []
+
+
+def test_known_only_leaves_the_unseen_packages_alone(program):
+    root, _, start, _ = program
+    assert start("--known-only") == [*score.FILES[:2], "known"]
+    assert list((root / "results").iterdir()) == []
+
+
+def test_uncommitted_or_changed_code_is_refused(program):
+    root, run, start, called = program
+    (root / "new.txt").write_text("x", encoding="utf-8")
+    with pytest.raises(SystemExit, match="commit first"):
+        start()
+    (root / "heat_check" / "rules.py").write_text("changed after the freeze\n", encoding="utf-8")
+    run("add", "-A")
+    run("commit", "-q", "-m", "change")
+    with pytest.raises(SystemExit, match="not the frozen one"):
+        start()
+    assert called == []
