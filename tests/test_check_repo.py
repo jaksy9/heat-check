@@ -1,5 +1,6 @@
 """The check must pass on this repository and catch planted mistakes."""
 import json
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -31,7 +32,10 @@ def result(root: Path, **changes) -> dict:
 
 def write_rule_1(root: Path, frozen: str) -> None:
     """Put rule 1 into the copy as frozen or not, whatever its state is in this repository."""
-    (root / "docs" / "rules.md").write_text(f"| Rule | Formula | Fitted | Frozen |\n|---|---|---|---|\n| 1. Energy balance | `T` | none | {frozen} |\n", encoding="utf-8")
+    rules = root / "docs" / "rules.md"
+    text, rows = re.subn(r"^\| 1\. .*$", f"| 1. Energy balance | `T` | none | {frozen} |", rules.read_text(encoding="utf-8"), flags=re.M)
+    assert rows == 1      # the other rules keep their rows, because their results are in the copy too
+    rules.write_text(text, encoding="utf-8")
 
 
 def test_this_repository_passes():

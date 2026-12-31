@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 import compare_rests  # noqa: E402
 import fit_rules  # noqa: E402
+import one_map  # noqa: E402
 
 
 def package(places, samples=3, width=60.0, height=30.0):
@@ -204,5 +205,15 @@ def test_fit_finds_the_numbers_it_was_made_with():
     fit = fit_rules.Fit(q, y, sizes)
     assert fit.best(rest, [0, 1]) == pytest.approx({"a": 30, "w": 4.3, "c": 0.5}, rel=1e-3)
     assert fit.best(rest, [0, 1, 2]) != pytest.approx({"a": 30, "w": 4.3, "c": 0.5}, rel=1e-2)
-    plain = fit_rules.Fit(q[:2], [30 * rules.blur(m, *size, 4.3) for m, size in zip(q[:2], sizes)], sizes[:2])
-    assert plain.best(None, [0, 1]) == pytest.approx({"a": 30, "w": 4.3}, rel=1e-3)
+    for w in (4.3, 4.7):                                           # above and below the nearest whole millimetre
+        plain = fit_rules.Fit(q[:2], [30 * rules.blur(m, *size, w) for m, size in zip(q[:2], sizes)], sizes[:2])
+        assert plain.best(None, [0, 1]) == pytest.approx({"a": 30, "w": w}, rel=1e-3)
+
+
+def test_one_map_alone_misses_a_chiplet_that_touches():
+    first, second = package([APART, TOUCHING]), package([ALL_TOUCH], width=40.0)
+    x = np.stack([first[0], second[0], first[1], second[1]])          # two packages in turn, as in S4
+    many, own, size = one_map.three_ways(x[:, rules.POWER], x, np.array([0, 1, 0, 1]), 2).values()
+    assert [of.power for of in many] == [150, 110, 150, 110] and [of.power for of in own] == [150, 110, 130, 110]
+    assert [of.power for of in size] == [150, 110, 150, 110]            # three times 25 cells touch in ALL_TOUCH, so that stays one
+    assert own[1] == many[1] and many[1].density[90] == pytest.approx(many[0].density[90] * 60 / 40)

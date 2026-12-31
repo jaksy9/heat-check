@@ -2,7 +2,7 @@
 
 **Goal.** Find out whether fast temperature predictors for stacked chips can be trusted on chip packages they have never seen.
 
-**What we have.** The first rule is scored ([table](results/rule1.md)): with nothing fitted its mean error is 19.78 K on the unseen packages, behind four of the eight networks and ahead of the other four. For the hottest cell seven networks are better. On the known packages it misses by 29.09 K and loses to all eight. The benchmark [OpenTherm](https://github.com/Day333/OpenTherm) compares eight neural networks. On packages like the ones they trained on, the best one misses by 0.585 K. On five unseen packages the best one misses by 8.00 K and the second-best family by 17.37 K. The benchmark itself compares no simple physics rule.
+**What we have.** All three rules are scored ([1](results/rule1.md), [2](results/rule2.md), [3](results/rule3.md)). On the unseen packages the mean error is 19.78 K with nothing fitted, 4.83 K with two fitted numbers and 2.24 K with three. Rules 2 and 3 beat all eight networks there in all six metrics of the paper, but not on every package. Rule 1 loses to four of them, for the hottest cell to seven. The rules see many power maps of a package, a network one; it is open whether they would win with one map too ([one-map.md](docs/one-map.md)). On the known packages they miss by 29.09, 7.48 and 3.45 K; all eight networks beat rules 1 and 2 there, seven beat rule 3. The benchmark [OpenTherm](https://github.com/Day333/OpenTherm) compares eight neural networks. On packages like the ones they trained on, the best one misses by 0.585 K. On five unseen packages the best one misses by 8.00 K and the second-best family by 17.37 K. The benchmark itself compares no simple physics rule.
 
 **The approved scope (31 December 2026)**
 - Stage 1: enter simple physics rules into the unseen-package test.
@@ -29,7 +29,7 @@ Read the four data sets as the [dataset guide](docs/data.md) describes them. Set
 Energy balance: every cell gets ambient temperature plus total power times convection resistance. Nothing is fitted. Freeze it in `docs/rules.md` first.
 **Done when:** one command makes its table for the known packages (S4 test) and the unseen packages (S5, overall and per package), with every metric of the benchmark and the runtime per sample, beside the networks' published scores.
 
-### 4. Fit and score rules 2 and 3
+### 4. Fit and score rules 2 and 3 (done, [rule 2](results/rule2.md), [rule 3](results/rule3.md))
 Rule 2 adds the power map blurred by a heat-spreading kernel (two fitted numbers). Rule 3 adds how much the spreading resistance of the heatsink grows with `R_conv`: built from a published formula, with one fitted factor (three in total, [how it was chosen](docs/rule-3.md)).
 **Done when:** both are fitted on the known packages only, frozen in `docs/rules.md`, and then scored once like rule 1.
 
@@ -44,3 +44,4 @@ Not decided. Add one line each.
 - Offer the scores to the maintainers of the benchmark. Only jaksy9 decides this.
 - A rule with a fourth fitted number: a second factor in the rest of rule 3 brings 3.13 K in place of 3.63 K on known packages left out of the fit, but is worse for the two smallest ([rule-3.md](docs/rule-3.md)). README.md promises at most three. Only jaksy9 decides this.
 - `requirements.txt` does not name `huggingface_hub`, which the scoring program needs (`heat_check/score.py`). Without it the program stops before it opens any data.
+- Score rules 2 and 3 on the unseen packages with total power and densities from the sample's own map alone, as a network has to work. That would be a new rule with a new number. Only jaksy9 decides this.
