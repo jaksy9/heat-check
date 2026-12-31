@@ -11,7 +11,7 @@ Start with [ROADMAP.md](ROADMAP.md), then read what [docs/log.md](docs/log.md) s
 ## The test stays honest
 - Fitted numbers come from the ten known packages only (S4, the `train` part). Choose settings on its `val` part.
 - A rule is written into [docs/rules.md](docs/rules.md) and merged **before** it is scored on the unseen packages (S5). It is scored there once. Every run on S5 gets a line in [docs/unseen-runs.md](docs/unseen-runs.md), also a failed one.
-- Before a rule is frozen, open `level5_steady/output.mat` only for its shape.
+- Before a rule is frozen, open nothing in `datasets/level5_steady` except the shapes of the files and `manifest.json`.
 - Scores are made with the benchmark's own `utils/metrics.py`, loaded from its repository at the commit in `heat_check/__init__.py`. Never copy that file into this repository and never write a second version of it.
 - Report misses too: every package, every metric, also where the networks win.
 
@@ -21,6 +21,7 @@ Start with [ROADMAP.md](ROADMAP.md), then read what [docs/log.md](docs/log.md) s
 3. A statement about physics names its source (a textbook, a paper, the simulator's manual), with the page.
 4. Update ROADMAP.md, and add one line to docs/log.md if you learned something, above all if it failed.
 5. Let the sub-agent `reviewer` read the pull request. Fix what is Important and let it look again, at most three rounds. Still open after three: stop and say why.
+6. After the verdict MERGE, mark the pull request as ready. High risk needs both reviews first ([REVIEW.md](REVIEW.md)).
 
 ## Stop and ask jaksy9
 - anything that costs money, also a rented GPU
