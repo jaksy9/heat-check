@@ -4,7 +4,7 @@ Start with [ROADMAP.md](ROADMAP.md), then read what [docs/log.md](docs/log.md) s
 
 ## One task at a time
 - Take one task from ROADMAP.md. "Done when" decides if it is finished, not your impression.
-- Work on your own branch and open one draft pull request. Never push to `main`, never merge. jaksy9 merges after the verdict ([REVIEW.md](REVIEW.md)).
+- Work on your own branch and open one draft pull request. Never push to `main`. Who merges depends on the risk ([REVIEW.md](REVIEW.md#who-merges)).
 - Commit and push after every finished step. The cloud machine can disappear, unpushed work with it.
 - No side work. Put ideas under "Ideas" in ROADMAP.md.
 
@@ -21,7 +21,7 @@ Start with [ROADMAP.md](ROADMAP.md), then read what [docs/log.md](docs/log.md) s
 3. A statement about physics names its source (a textbook, a paper, the simulator's manual), with the page.
 4. Update ROADMAP.md, and add one line to docs/log.md if you learned something, above all if it failed.
 5. Let the sub-agent `reviewer` read the pull request. Fix what is Important and let it look again, at most three rounds. Still open after three: stop and say why.
-6. After the verdict MERGE, mark the pull request as ready. High risk needs both reviews first ([REVIEW.md](REVIEW.md)).
+6. After the verdict MERGE, mark the pull request as ready. Low and normal risk: then merge it yourself, with green checks and no conflict. High risk needs both reviews first, and jaksy9 merges it.
 
 ## Stop and ask jaksy9
 - anything that costs money, also a rented GPU

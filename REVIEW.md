@@ -50,7 +50,11 @@ The first line of the review has exactly this form:
 Then at most ten lines: what changes, what was checked and how, what could not be checked, what is still open.
 
 ## Who merges
-jaksy9, by the verdict: `MERGE` is merged, `HOLD` is not, `YOUR DECISION` gets an answer first. Nothing merges by itself in this repository. Merging by a program, as in hidden-census, can be added after the first tasks went through without a correction.
+By the verdict: `MERGE` is merged, `HOLD` is not, `YOUR DECISION` gets an answer from jaksy9 first. The risk that the verdict names decides who merges:
+- **Low and normal:** the thread that made the pull request. The verdict must be for its newest commit, the checks on GitHub must be green, and there must be no conflict with `main`.
+- **High:** only jaksy9, after both reviews.
+
+The reviewer never merges.
 
 ## How a choice is put to jaksy9
 In the project, in simple English:
