@@ -6,7 +6,7 @@ Words used below: `T_amb` is the ambient temperature, `P` the total power of the
 
 | Rule | Temperature of a cell | Fitted numbers | Frozen (date, commit) |
 |---|---|---|---|
-| 1. Energy balance ([in full](#rule-1-in-full)) | `T_amb + P * R_conv` | none | 31 December 2026, `ac4618fdd630c109ede045bdae4a1f14cd11de39` |
+| 1. Energy balance ([in full](#rule-1-in-full)) | `T_amb + P * R_conv` | none | 31 December 2026, `716aa1ccc0473acfb537e26ad9b0a154290b040e` |
 | 2. Energy balance plus spreading | `T_amb + P * R_conv + a * (G(w) * q)` | `a`, `w` | not yet |
 | 3. Rule 2 plus package constant | `T_amb + P * (R_conv + c) + a * (G(w) * q)` | `a`, `w`, `c` | not yet |
 
@@ -35,14 +35,14 @@ Maps used: for Cases 1 to 10 the 1,080 maps of S4 `train`, for Cases 11 to 15 al
 | Counted, and in the case file (W) | 780 | 370 | 680 | 1535 | 1020 | 852 | 260 | 240 | 1548 | 1006 |
 | Second way, by size / by count | 1.000 | 1.000 | 1.007 | 1.008 | 1.012 | 1.003 | 1.004 | 1.002 | 1.002 | 1.004 |
 
-Made with the code at `ac4618fdd630c109ede045bdae4a1f14cd11de39`, the data set at `9c7b07781e3f47de77b0feed3b262d30392e6189` and ATPlace2.5D at `fe3dbfdaf78dc0ddeac3a2cfc3a85ff0971f88df`. The benchmark's own code is not used.
+Made with the code at `716aa1ccc0473acfb537e26ad9b0a154290b040e`, the data set at `9c7b07781e3f47de77b0feed3b262d30392e6189` and ATPlace2.5D at `fe3dbfdaf78dc0ddeac3a2cfc3a85ff0971f88df`. The benchmark's own code is not used.
 
 **Checks before the temperatures of the unseen packages are opened.** They are code: `unseen_power` takes `input.mat` and the packages from `manifest.json`, and gives the five total powers only if every check passes. The scoring program, which is not written yet, has to call it before it opens `output.mat`. If a check fails, `output.mat` stays closed, nothing is scored and jaksy9 is asked.
-- The channels have the order and the units of S4.
-- A second way to `P` differs by at most 3 %: covered cells divided by the size of one chiplet, for every power value. That size is the mean area in the maps with the largest number, without areas above 1.5 times the median, which are two chiplets in one.
+- There are 1,000 samples of each package, and the channels have the order and the units of S4.
 - What the benchmark's paper says about these packages comes out ([arXiv 2608.23977v5](https://arxiv.org/abs/2608.23977v5), page 3 and table XII on page 9): 80 chiplets and 32 % covered in Case 11, 0.85 W per mm² of interposer in Case 12, 25 chiplets in Case 13 (one large, 24 small), 90.9 % of the power in one chiplet of Case 14, 68.1 % covered in Case 15. The allowed difference is half of the last digit, for the covered part 2 % more. The same four numbers for the known packages (61 chiplets, 0.745, 69.2 %, 67.1 %) come out of the maps too, the covered part within about 1 %, so the words mean the same.
+- Only for Case 15, where the paper gives no number that depends on the count: a second way to `P` differs by at most 3 % in total. For every power value it divides the covered cells by the size of one chiplet. That size is the mean area in the maps with the largest number, without areas above 1.5 times the median (the lower of the two middle ones), which are two chiplets in one. For Cases 11 to 14 the second way is not asked: it takes chiplets of equal power for equally large, so it could stop a right count.
 
-**What these checks can miss.** The second way is weak: with only 100 maps per package the count was wrong in 10 of 100 tries. The second way stopped 2 of these 10 and also 3 right ones; the largest error it let through was 1.7 % of the total power. It notices nothing if the chiplets of a power touch in every map. So the count rests on the number of maps: on the known packages at least 8 of 1,080 maps show the full count of a power value, and 1,000 maps would all miss that with a chance of 0.06 %. Cases 11 to 14 also have a number from the paper that depends on the count. **Case 15 has none**, it is the least certain. Page 15 of the paper calls its dies "stacked", page 3 excludes dies that overlap. The covered part would show hidden dies only if the paper counts them in its 68.1 %.
+**What these checks can miss.** The second way is weak: with only 100 maps per package the count was wrong in 10 of 100 tries. The second way stopped 2 of these 10 and also 3 right ones; the largest error it let through was 1.7 % of the total power. It can notice nothing if chiplets of a power touch in every map, all of them or most. So the count rests on the number of maps: on the known packages at least 8 of 1,080 maps show the full count of a power value, and 1,000 maps would all miss that with a chance of 0.06 %. For Cases 11 to 14 the number from the paper guards the count: exactly in Cases 11 and 13, within about 1 % of `P` in Cases 12 and 14. **Case 15 is the least certain.** Page 15 of the paper calls its dies "stacked", page 3 excludes dies that overlap. The covered part would show hidden dies only if the paper counts them in its 68.1 %.
 
 **What the rule knows and the networks do not.** A network sees the power map of one sample. The rule sees all power maps of the package, to learn its total power. Whoever designs a package knows that number, but one map does not always show it: on S4 `train` the same count from a single map is too low in 9,213 of 10,800 samples. Over all samples 24.7 % of the power is missing on average, and rule 1 would be 3.76 K colder. The write-up has to say this beside the scores.
 
