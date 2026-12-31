@@ -17,7 +17,7 @@
 ## Tasks
 Only one task is "now". Order and content are decided by jaksy9.
 
-### 1. Check the workplace (now)
+### 1. Check the workplace (done, [table](docs/workplace.md))
 Try every tool once in a cloud session: the tests and the check, fetching the benchmark at its fixed commit, one file from the private data set, one small upload to it, web search, web fetch, the sub-agents. No repairs, only a table.
 **Done when:** `docs/workplace.md` has one row per tool: works or not, and what was tried.
 
