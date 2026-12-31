@@ -6,6 +6,7 @@ The question is: **would a score, the program or a statement be wrong after the 
 - a score made with another metric than the benchmark's own file at the fixed commit
 - a rule that was fitted, chosen or changed with the unseen packages (S5), or scored there more than once without a line in `docs/unseen-runs.md`
 - a rule that was scored on S5 before it stood in `docs/rules.md` on `main`
+- anything from the unseen packages (S5) other than the shapes of the files and `manifest.json` that was opened before the rule was frozen, except by the one scoring run of another rule that was already frozen, or its repeat: with the same command and commit to check the numbers, or after a run that failed without a score. Every run needs its own line in `docs/unseen-runs.md`
 - misses that are left out: a package, a metric, or the place where the networks win
 - a number that cannot be repeated with the command named beside it, or that lacks the commit of the code or the version of the data
 - a statement about physics without a source
@@ -26,7 +27,7 @@ At most three, in one line each. No remarks about style, names or things that `c
 ## Risk
 - **Low:** only texts in `docs/` and `ROADMAP.md`, without scores.
 - **Normal:** code, scripts, tests, pictures, all other texts, also `README.md`.
-- **High:** a score on the unseen packages, a file in `results/`, `docs/rules.md`, `docs/unseen-runs.md`, licences, deleted or moved files, `CLAUDE.md`, `REVIEW.md`, `.claude/`, `.github/`, the fixed commit and fingerprint in `heat_check/__init__.py`, a new or changed task in `ROADMAP.md`.
+- **High:** a score on the unseen packages, a file in `results/`, `docs/rules.md`, `docs/unseen-runs.md`, licences, deleted or moved files, `CLAUDE.md`, `REVIEW.md`, `.claude/`, `.github/`, `tools/check_repo.py` and its test `tests/test_check_repo.py`, the fixed commit and fingerprint in `heat_check/__init__.py`, a new or changed task in `ROADMAP.md`.
 
 The change decides about the risk, not its author. One file of a higher level lifts the whole pull request.
 
@@ -49,7 +50,11 @@ The first line of the review has exactly this form:
 Then at most ten lines: what changes, what was checked and how, what could not be checked, what is still open.
 
 ## Who merges
-jaksy9, by the verdict: `MERGE` is merged, `HOLD` is not, `YOUR DECISION` gets an answer first. Nothing merges by itself in this repository. Merging by a program, as in hidden-census, can be added after the first tasks went through without a correction.
+By the verdict: `MERGE` is merged, `HOLD` is not, `YOUR DECISION` gets an answer from jaksy9 first. The risk that the verdict names decides who merges:
+- **Low and normal:** the thread that made the pull request. The verdict must be for its newest commit, the checks on GitHub must be green, and there must be no conflict with `main`.
+- **High:** only jaksy9, after both reviews.
+
+The reviewer never merges.
 
 ## How a choice is put to jaksy9
 In the project, in simple English:
