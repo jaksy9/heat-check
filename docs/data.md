@@ -40,7 +40,7 @@ Made with the code at `f7e37230a9163aff690150bbc4dea11b05899b0c`, the data set a
 | 6 `r_convec_k_per_w` | K/W | one value per sample; equals 1 / (h * A) within 0.06 %, with A the heatsink area in m², side 2 * (width + height) as in the ATPlace2.5D package |
 | output | K (dataset guide; paper, page 3) | see `ambient_K` |
 
-**Does the mean temperature rise follow total power times convection resistance? Only in part.** On S4 train the mean rise is 43.1 K, power times resistance gives 13.7 K. The rise is larger in all 10,800 samples, on average by 29.4 K. The units are not the reason: where `R` is large, one more K/W adds 1.04 to 1.24 K per W, and a wrong power of ten in a unit would show here as the same factor. Where `R` is small it adds 1.92 to 6.05. (Slopes over the largest and the smallest fifth of `R`, per case.)
+**Does the mean temperature rise follow total power times convection resistance? Only in part.** On S4 train the mean rise is 43.1 K, power times resistance gives 13.7 K. The rise is larger in all 10,800 samples, on average by 29.4 K. A wrong unit is not the reason: where `R` is large, one more K/W adds 1.04 to 1.24 K per W, and a wrong power of ten would show here as the same factor. This takes for granted that all heat leaves through `R`; the source for that is due before task 3 is done ([rules.md](rules.md)). Where `R` is small it adds 1.92 to 6.05. (Slopes over the largest and the smallest fifth of `R`, per case.)
 
 | Case | Total power (W) | Mean rise (K) | Mean P * R (K) | P * R / rise | Rest `rise / P - R` (K/W), smallest to largest fifth of `R` |
 |---:|---:|---:|---:|---:|---|
@@ -59,7 +59,7 @@ Made with the code at `f7e37230a9163aff690150bbc4dea11b05899b0c`, the data set a
 - Rule 1 is 29.4 K too cold on average on S4 train.
 - The rest is not one constant, as rule 3 assumes: it grows with `R` in every case and differs between packages (0.017 to 0.055 K/W in the smallest fifth, 0.040 to 0.072 in the largest). Why is not settled here.
 - No file states the total power. Adding up all cells of S4 train gives 47 to 659 times the total power. Counting connected areas in one map is right in only 1,587 of the 10,800 samples and too low in all others: touching chiplets of equal power look like one. For the known packages the case files give it. For Cases 11 to 15 there are none, so rule 1 needs a written way to get it.
-- One way that works on all ten known packages: take the largest count of each power value over many samples of the same package. It took between 2 and 248 samples to reach the right total, and nothing in the files says when it is reached.
+- One way that works on all ten known packages: take the largest count of each power value over many samples of the same package. It took between 2 and 248 samples to reach the right total, and the files do not state when it is reached.
 
 **What does not match the guide or the paper**
 - `manifest.json` holds `case` and `index`. The guide promises the source file of every sample; it is not there.
