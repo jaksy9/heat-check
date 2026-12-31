@@ -21,7 +21,7 @@ Only one task is "now". Order and content are decided by jaksy9.
 Try every tool once in a cloud session: the tests and the check, fetching the benchmark at its fixed commit, one file from the private data set, one small upload to it, web search, web fetch, the sub-agents. No repairs, only a table.
 **Done when:** `docs/workplace.md` has one row per tool: works or not, and what was tried.
 
-### 2. Check the data
+### 2. Check the data (done, [note](docs/data.md#what-task-2-found))
 Read the four data sets as the [dataset guide](docs/data.md) describes them. Settle the units: does the mean temperature rise follow total power times convection resistance on the known packages?
 **Done when:** a short note in `docs/data.md` confirms shapes, channel order, sample counts and the split, names the unit of every channel with the evidence, and says what does not match the guide. The temperatures of the unseen packages are not looked at.
 
@@ -36,9 +36,10 @@ Rule 2 adds the power map blurred by a heat-spreading kernel (two fitted numbers
 ### 5. Write-up
 **Done when:** one page in `docs/` says what was found, with the table, and what it does not show: the truth in the benchmark is itself a simplified simulator, so a physics rule has home advantage.
 
-### 6. Plan for stage 2
+### 6. Plan for stage 2 (done, [plan](docs/stage-2.md))
 **Done when:** one page names the version of the HotSpot simulator, its licence read in full, the settings we have and the ones we lack, and what jaksy9 has to decide. Nothing is built.
 
 ## Ideas
 Not decided. Add one line each.
 - Offer the scores to the maintainers of the benchmark. Only jaksy9 decides this.
+- Rule 3 with a rest that depends on `R_conv` and the package size in place of one constant. Task 2 found that the rest is not constant. Only jaksy9 decides this, before task 4.
