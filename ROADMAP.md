@@ -2,7 +2,7 @@
 
 **Goal.** Find out whether fast temperature predictors for stacked chips can be trusted on chip packages they have never seen.
 
-**What we have.** The first rule is scored ([table](results/rule1.md)): with nothing fitted it misses by 19.78 K on the unseen packages, behind four of the eight networks and ahead of the other four. The benchmark [OpenTherm](https://github.com/Day333/OpenTherm) compares eight neural networks. On packages like the ones they trained on, the best one misses by 0.585 K. On five unseen packages the best one misses by 8.00 K and the second-best family by 17.37 K. The benchmark itself compares no simple physics rule.
+**What we have.** The first rule is scored ([table](results/rule1.md)): with nothing fitted its mean error is 19.78 K on the unseen packages, behind four of the eight networks and ahead of the other four. For the hottest cell seven networks are better. On the known packages it misses by 29.09 K and loses to all eight. The benchmark [OpenTherm](https://github.com/Day333/OpenTherm) compares eight neural networks. On packages like the ones they trained on, the best one misses by 0.585 K. On five unseen packages the best one misses by 8.00 K and the second-best family by 17.37 K. The benchmark itself compares no simple physics rule.
 
 **The approved scope (31 December 2026)**
 - Stage 1: enter simple physics rules into the unseen-package test.

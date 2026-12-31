@@ -12,10 +12,10 @@ The first of three rules is scored. It is an energy balance with nothing fitted:
 | Mean error (MAE, kelvin) | Unseen packages | Known packages |
 |---|---:|---:|
 | Best network | 8.00 | 0.59 |
-| Rule 1 | 19.78 | 29.10 |
+| Rule 1 | 19.78 | 29.09 |
 | Worst network | 39.36 | 3.90 |
 
-On the unseen packages the rule loses to four of the eight networks in this mean error and beats the other four. For the hottest cell seven of the eight are better. On the known packages it loses to all eight. It gets the total power of a package from many of its power maps; a network sees only one map at a time. All metrics, every package and every network: [results/rule1.md](results/rule1.md).
+On the unseen packages the rule loses to four of the eight networks in this mean error and beats the other four. For the worst cell five networks are better, for the hottest cell seven. On Case 13 it beats every network, on Case 12 it is worse than all of them (RMSE 51.93 K). On the known packages it loses to all eight in every metric. It gets the total power of a package from many of its power maps; a network sees only one map at a time. The six metrics that the benchmark reports, for every package and every network: [results/rule1.md](results/rule1.md). Three more that its metric file returns are in [results/rule1.json](results/rule1.json).
 
 The plan and its tasks are in [ROADMAP.md](ROADMAP.md).
 

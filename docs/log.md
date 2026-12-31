@@ -3,7 +3,7 @@
 One or two lines each. Newest first. Numbers and details are behind the links.
 
 ## Did not help, do not repeat without a new reason
-- **31 Dec 2026: the energy balance alone (rule 1).** Mean error 19.78 K on the unseen packages (best network 8.00 K) and 29.10 K on the known ones (0.59 K). The largest error of a sample is at its hottest cell, 33.8 K on average on the unseen packages. Best on Case 13 (RMSE 5.44 K, better than every network), worst on Case 12 (51.93 K, worse than every network). See [rule1.md](../results/rule1.md).
+- **31 Dec 2026: the energy balance alone (rule 1).** Mean error 19.78 K on the unseen packages (best network 8.00 K) and 29.09 K on the known ones (0.59 K). The largest error of a sample is at its hottest cell, 33.8 K on average on the unseen packages. Best on Case 13 (RMSE 5.44 K, better than every network), worst on Case 12 (51.93 K, worse than every network). See [rule1.md](../results/rule1.md).
 - **31 Dec 2026: a rest in rule 3 that is one constant or depends on the package size alone.** Known packages left out of the fit are missed by 6.6 to 7.7 K, almost as without any rest. What helps is a rest that grows with `R_conv`: 4.3 K with a published formula for heat spreading in a heatsink, 3.6 K with that formula minus its value at `R_conv = 0`, our own step. See [rule-3.md](rule-3.md).
 - **31 Dec 2026: reading only the shape of a remote file with the usual cache.** It reads ahead and fetched the first 514 values of each S5 file as well, unseen and unused. `unseen_shapes` in `tools/check_data.py` fetches the header alone.
 
