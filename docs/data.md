@@ -57,7 +57,7 @@ Made with the code at `f7e37230a9163aff690150bbc4dea11b05899b0c`, the data set a
 
 **What this means for the planned [rules](rules.md)**
 - Rule 1 is 29.4 K too cold on average on S4 train.
-- The rest is not one constant, as rule 3 assumes: it grows with `R` in every case and differs between packages (0.017 to 0.055 K/W in the smallest fifth, 0.040 to 0.072 in the largest). Why is not settled here.
+- The rest is not one constant, as rule 3 assumed at that time (its new form: [rule-3.md](rule-3.md)): it grows with `R` in every case and differs between packages (0.017 to 0.055 K/W in the smallest fifth, 0.040 to 0.072 in the largest). Why is not settled here.
 - No file states the total power. Adding up all cells of S4 train gives 47 to 659 times the total power. Counting connected areas in one map is right in only 1,587 of the 10,800 samples and too low in all others: touching chiplets of equal power look like one. For the known packages the case files give it. For Cases 11 to 15 there are none, so rule 1 needs a written way to get it. It stands in [rules.md](rules.md) now.
 - One way that works on all ten known packages: take the largest count of each power value over many samples of the same package. It took between 2 and 248 samples to reach the right total, and the files do not state when it is reached.
 
