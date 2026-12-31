@@ -43,3 +43,4 @@ Rule 2 adds the power map blurred by a heat-spreading kernel (two fitted numbers
 Not decided. Add one line each.
 - Offer the scores to the maintainers of the benchmark. Only jaksy9 decides this.
 - A rule with a fourth fitted number: a second factor in the rest of rule 3 brings 3.13 K in place of 3.63 K on known packages left out of the fit, but is worse for the two smallest ([rule-3.md](docs/rule-3.md)). README.md promises at most three. Only jaksy9 decides this.
+- `requirements.txt` does not name `huggingface_hub`, which the scoring program needs (`heat_check/score.py`). Without it the program stops before it opens any data.

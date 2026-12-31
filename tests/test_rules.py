@@ -149,6 +149,11 @@ def test_density_is_power_over_the_area_of_one_chiplet():
     assert q.sum((1, 2)) * cell == pytest.approx([150] * 3)        # the maps hold the total power, also where chiplets touch
 
 
+def test_the_covered_area_is_the_mean_over_all_maps():
+    x = package([[(20, 0, 0, 5)], [(20, 0, 0, 6)], [(20, 0, 0, 10)]])
+    assert rules.package(x[:, rules.POWER], 63.0, 63.0).density == pytest.approx({20: 20 / ((25 + 36 + 100) / 3)})
+
+
 def test_a_power_that_the_package_did_not_show_is_refused():
     x = package([APART])
     of = rules.package(x[:, rules.POWER], *rules.sides(x))
