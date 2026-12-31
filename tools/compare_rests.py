@@ -123,7 +123,7 @@ def main() -> None:
 
     one = np.ones(KNOWN)
     source, plate = width * height, (2 * (width + height)) ** 2
-    whole, at_zero = spreading(r, source, plate, SINK_K, SINK_T), spreading(0.0, source, plate, SINK_K, SINK_T)
+    whole, at_zero = (spreading(x, source, plate, SINK_K, SINK_T) for x in (r, 0.0))
     forms = {
         "no rest (rule 2)": [],
         "c (rule 3 until now)": [one],
@@ -132,13 +132,15 @@ def main() -> None:
         "c * sqrt(R)": [np.sqrt(r)],
         "c * R^(1/3)": [np.cbrt(r)],
         "c * R^(1/4)": [r ** 0.25],
-        "c * log(R / smallest R)": [np.log(r / r[train].min())],
+        "c * log(R / 0.00087)": [np.log(r / 0.00087)],     # the smallest R of S4 in the paper, table X, page 9
         "c * sqrt(R) / area^(1/4)": [np.sqrt(r) / area ** 0.25],
         "c * whole spreading resistance": [whole],
         NEW: [growth(r, width, height)],
         "the same, heatsink 5 mm thick": [growth(r, width, height, t=0.005)],
         "the same, heatsink 9 mm thick": [growth(r, width, height, t=0.009)],
-        "two factors: whole, and at R = 0": [whole, at_zero],
+        "the same, heatsink with 300 W/(m K)": [growth(r, width, height, k=300)],
+        "the same, heatsink with 500 W/(m K)": [growth(r, width, height, k=500)],
+        "two factors: R_s, and the formula at R = 0": [growth(r, width, height), at_zero],
     }
     fit = Fit(q[train], y[train], sizes, case[train])
 
@@ -156,23 +158,31 @@ def main() -> None:
     print("MAE in K on S4 val, by the benchmark's metric file\n")
     print("| Rest | w (mm) | a | c | All ten | Left out | Case 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |")
     print("|---|---:|---:|---|" + "---:|" * 12)
-    full = {}
+    keys = {"rmse": "RMSE", "mean_absolute_error": "MAE", "r2": "R2", "max_absolute_error": "MaxAE", "max_temperature_error": "Peak error", "topk50_temperature_difference": "Top-50 MAE"}
+    table = {}
     for name, rests in forms.items():
         scaled = [power[train] * g[train] for g in rests]
         w, a, c = fit.best(scaled, np.ones(TRAIN, bool))
-        full[name] = score(predict(rests, w, a, c, val), val)
-        left = []
+        ten = score(predict(rests, w, a, c, val), val)["mean_absolute_error"]
+        table[name] = []
         for n in range(CASES):
             i = val[case[val] == n]
-            left.append(score(predict(rests, *fit.best(scaled, case[train] != n), i), i)["mean_absolute_error"])
-        print(f"| {name} | {w:g} | {a:.1f} | {', '.join(f'{z:.3g}' for z in c) or '-'} | {full[name]['mean_absolute_error']:.2f} | {np.mean(left):.2f} | "
+            one_left = score(predict(rests, *fit.best(scaled, case[train] != n), i), i)
+            table[name].append([one_left[k] for k in keys])
+        left = [v[list(keys).index("mean_absolute_error")] for v in table[name]]
+        print(f"| {name} | {w:g} | {a:.1f} | {', '.join(f'{z:.3g}' for z in c) or '-'} | {ten:.2f} | {np.mean(left):.2f} | "
               + " | ".join(f"{v:.1f}" for v in left) + " |")
 
-    print("\nEvery metric on S4 val, fitted on all ten\n")
-    keys = {"rmse": "RMSE", "mean_absolute_error": "MAE", "r2": "R2", "max_absolute_error": "MaxAE", "max_temperature_error": "T_max error", "topk50_temperature_difference": "Top-50 MAE"}
-    print("| Rest | " + " | ".join(keys.values()) + " |\n|---|" + "---:|" * len(keys))
-    for name in list(forms)[:2] + [NEW]:
-        print(f"| {name} | " + " | ".join(f"{full[name][k]:.3f}" if k == "r2" else f"{full[name][k]:.2f}" for k in keys) + " |")
+    def line(name, values):
+        return f"| {name} | " + " | ".join(f"{v:.3f}" if k == "r2" else f"{v:.2f}" for k, v in zip(keys, values)) + " |"
+
+    head = " | ".join(keys.values()) + " |\n|---|" + "---:|" * len(keys)
+    print("\nEvery metric, left out, mean of the ten packages\n\n| Rest | " + head)
+    for name, rows in table.items():
+        print(line(name, np.mean(rows, axis=0)))
+    print("\nEvery metric, left out, the new rule 3 for each package\n\n| Case | " + head)
+    for n, values in enumerate(table[NEW], 1):
+        print(line(n, values))
 
     # The best that any rest could do: one free level per sample. a and w are fitted on train without the levels.
     best = min(((fit.yy - fit.y1 ** 2 / 4096).sum() - (by - b1 * fit.y1 / 4096).sum() ** 2 / (bb - b1 ** 2 / 4096).sum(), w,
