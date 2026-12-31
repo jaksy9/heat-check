@@ -4,6 +4,8 @@ A rule stands here, on `main`, **before** it is scored on the unseen packages. A
 
 Words used below: `T_amb` is the ambient temperature, `P` the total power of the package, `R_conv` the convection resistance, `q` the power map, and `G(w) * q` the power map blurred with a Gaussian of width `w`. Which channel holds what, and in which unit, is settled in task 2 ([data.md](data.md)).
 
+In rules 2 and 3 `w` is the standard deviation of the Gaussian in mm, `q` is in W/mm² and `a` in K mm²/W. How `P`, `q` and the blur are made from the input channels: [below](#rules-2-and-3-in-full).
+
 Only in rule 3: `R_s` is the part of the heatsink's spreading resistance that grows with `R_conv`, in K/W. `W` and `H` are the sides of the interposer in m: the largest values of channels 1 and 2, which are in mm, divided by 1000. `A = W * H` is its area, `A_sink = (2 * (W + H))²` that of the heatsink, `k` = 400 W/(m K) and `t` = 0.0069 m its conductivity and thickness:
 
     L   = π^1.5 / √A_sink + 1 / √A
@@ -11,15 +13,15 @@ Only in rule 3: `R_s` is the part of the heatsink's spreading resistance that gr
     u   = tanh(L * t)
     R_s = (√A_sink - √A) / (k * √(π * A_sink * A)) * x * (1 - u²) / (1 + x * u)
 
-The factor `c` has no unit. In rule 3 `w` is the standard deviation of the Gaussian in mm, `q` is in W/mm² and `a` in K mm²/W. The source, our own step in it, the comparison with other forms and what is not sure: [rule-3.md](rule-3.md).
+The factor `c` has no unit. The source, our own step in it, the comparison with other forms and what is not sure: [rule-3.md](rule-3.md).
 
 | Rule | Temperature of a cell | Fitted numbers | Frozen (date, commit) |
 |---|---|---|---|
 | 1. Energy balance ([in full](#rule-1-in-full)) | `T_amb + P * R_conv` | none | 31 December 2026, `716aa1ccc0473acfb537e26ad9b0a154290b040e` |
-| 2. Energy balance plus spreading | `T_amb + P * R_conv + a * (G(w) * q)` | `a`, `w` | not yet |
-| 3. Rule 2 plus heatsink spreading | `T_amb + P * (R_conv + c * R_s) + a * (G(w) * q)` | `a`, `w`, `c` | not yet |
+| 2. Energy balance plus spreading ([in full](#rules-2-and-3-in-full)) | `T_amb + P * R_conv + a * (G(w) * q)` | `a` = 146.0, `w` = 16.6 | 31 December 2026, `7cb3a079a8eb3a8aa65889c10661e73e603251f4` |
+| 3. Rule 2 plus heatsink spreading ([in full](#rules-2-and-3-in-full)) | `T_amb + P * (R_conv + c * R_s) + a * (G(w) * q)` | `a` = 38.36, `w` = 5.5, `c` = 0.542 | 31 December 2026, `7cb3a079a8eb3a8aa65889c10661e73e603251f4` |
 
-Rules 2 and 3 are as planned on 31 December 2026. Task 2 may show that a formula needs another unit or channel. Such a change is made here before the rule is frozen, never after. For rule 1 the formula stayed as planned; the way to `P` was added.
+For rules 1 and 2 the formula stayed as planned; the way from the input channels to `P` and `q` was added. The rest in rule 3 was changed before anything was scored on the unseen packages ([why](rule-3.md)). When rules 2 and 3 were frozen, the score of rule 1 on the unseen packages was already public. Neither formula was changed after it. The way to `q` and the fitted numbers were settled after it, on known packages alone.
 
 **Why these could work.** In a steady state all the heat that goes in must leave through the cooler, so the level of the temperature follows from the total power. Heat conduction is linear in the power, so the pattern is a blurred copy of the power map. The source for the first statement stands under rule 1. For the second one: the equations 6 and 9 in the benchmark's paper (page 8) are linear in temperature and power as long as conductivity and cooling do not depend on the temperature, so the effects of single chiplets add up. That the sum is close to a blurred power map is the method "power blurring" ([Kemper and others](https://arxiv.org/abs/0709.1850), THERMINIC 2006, page 2). It is an approximation: near the edge of a chip the blur is another one (page 3). And the paper shows it for one uniform silicon chip, not for separate chiplets with a poor conductor between them, as here.
 
@@ -60,3 +62,63 @@ Made with the code at `716aa1ccc0473acfb537e26ad9b0a154290b040e`, the data set a
 **What to expect.** The rule gives every cell the mean temperature of the heatsink surface. The chiplets are warmer, because the heat still has to get there. On S4 `train` the rule is 29.4 K too cold on average ([data.md](data.md)). It shows what the energy balance alone explains.
 
 **How it is scored.** S4 `test` and S5, S5 as a whole and per package, with every metric of the benchmark's own file. The time per sample is the time from the inputs to the finished temperature map; the time for counting `P`, once per package, stands beside it. Opening `input.mat` of S5 for the checks is already a run with its own line in [unseen-runs.md](unseen-runs.md).
+
+## Rules 2 and 3 in full
+The code is [heat_check/rules.py](../heat_check/rules.py), at the commit in the table: `rule_2` and `rule_3`. Words and code say the same; if they ever differ, nothing is scored and jaksy9 is asked.
+
+**The rules.** For one sample, `T_amb` is channel 4 (K) and `R_conv` channel 6 (K/W). `P` is counted as in rule 1, from the same maps. `W` and `H` are the largest values of channels 1 and 2, here in mm.
+1. **Area of one cell:** `W / 63 * H / 63`, in mm², because the coordinates run from 0 to `W` and `H` in 63 equal steps ([data.md](data.md)).
+2. **Power density `q`:** channel 0 holds the power of the whole chiplet in each of its cells. For every power value: take the number of its cells in each map of the package, the mean of that over all maps, times the area of one cell. This is the area that all chiplets of this power cover together. Power value times number of chiplets (counted as in rule 1), divided by this area, is `q` in every cell with this power, in W/mm². Everywhere else `q` is 0. So the maps of a package hold `P` on average.
+3. **Blur:** at the cell with the coordinates `(x, y)`, `G(w) * q` is the sum over all 64 x 64 cells `(x', y')` of `q(x', y') * exp(-((x - x')² + (y - y')²) / (2 w²)) / (2 π w²)` times the area of one cell. Near the edge a part of the Gaussian lies outside the interposer. There is no power, and nothing is scaled up for it.
+4. **Temperature:** the formula in the table, for rule 3 with `R_s` as given above it.
+
+**How the numbers were fitted.** On S4 `train` alone: least squares over all cells of all 10,800 samples, `w` in steps of 0.1 mm, `a` and `c` rounded to four digits. Of S4 `test` and of the unseen packages nothing was used. This command prints every number of this section (20 seconds):
+
+    python tools/fit_rules.py --data DATASETS --cases ATPLACE/cases --opentherm OPENTHERM
+
+Made with the code at `7cb3a079a8eb3a8aa65889c10661e73e603251f4`, the data set at `104ea6090fc757f047f441cc0ca7bd20e7870075`, the benchmark at `ed7d3121c981c83316333741b32654c16d277dae` and ATPlace2.5D at `fe3dbfdaf78dc0ddeac3a2cfc3a85ff0971f88df` (only to compare: the total powers are the same, the densities within 1.4 %).
+
+**What they reach on known packages:** S4 `val`, 120 samples of each package, in K (R² has no unit). In the last column the package was left out of the fit. That comes closest to an unseen package.
+
+Rule 2:
+
+| Case | RMSE | MAE | R2 | MaxAE | Peak error | Top-50 MAE | MAE, left out |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 6.78 | 5.97 | 0.905 | 12.76 | 6.64 | 6.58 | 6.05 |
+| 2 | 3.83 | 3.29 | 0.883 | 7.97 | 5.27 | 5.27 | 3.29 |
+| 3 | 9.79 | 7.93 | 0.853 | 20.05 | 13.66 | 15.01 | 8.13 |
+| 4 | 13.90 | 13.06 | 0.772 | 22.81 | 16.20 | 16.14 | 13.45 |
+| 5 | 12.08 | 10.57 | 0.835 | 20.88 | 8.24 | 9.26 | 11.01 |
+| 6 | 8.00 | 6.99 | 0.824 | 16.33 | 8.91 | 9.48 | 6.99 |
+| 7 | 3.96 | 3.32 | 0.942 | 8.65 | 7.23 | 7.68 | 3.32 |
+| 8 | 3.40 | 2.74 | 0.953 | 7.75 | 6.53 | 6.79 | 2.75 |
+| 9 | 13.70 | 12.65 | 0.721 | 23.86 | 15.75 | 15.49 | 12.96 |
+| 10 | 9.08 | 8.04 | 0.876 | 17.38 | 9.65 | 9.72 | 8.04 |
+| Mean | 8.45 | 7.46 | 0.856 | 15.85 | 9.81 | 10.14 | 7.60 |
+
+Rule 3:
+
+| Case | RMSE | MAE | R2 | MaxAE | Peak error | Top-50 MAE | MAE, left out |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 3.58 | 2.94 | 0.977 | 9.02 | 3.16 | 2.90 | 3.00 |
+| 2 | 2.19 | 1.87 | 0.961 | 5.00 | 1.89 | 1.92 | 1.89 |
+| 3 | 4.20 | 3.42 | 0.973 | 11.82 | 3.67 | 3.75 | 3.57 |
+| 4 | 6.80 | 5.63 | 0.947 | 16.58 | 8.25 | 9.35 | 5.89 |
+| 5 | 5.97 | 5.00 | 0.962 | 14.96 | 5.87 | 4.76 | 5.86 |
+| 6 | 3.89 | 3.19 | 0.960 | 11.26 | 3.79 | 5.03 | 3.20 |
+| 7 | 2.77 | 2.29 | 0.972 | 7.04 | 1.93 | 2.33 | 2.33 |
+| 8 | 2.39 | 1.96 | 0.977 | 6.39 | 1.63 | 1.95 | 1.97 |
+| 9 | 5.86 | 4.81 | 0.951 | 15.39 | 7.60 | 10.20 | 4.92 |
+| 10 | 4.09 | 3.33 | 0.977 | 11.54 | 3.96 | 5.41 | 3.34 |
+| Mean | 4.17 | 3.44 | 0.966 | 10.90 | 4.17 | 4.76 | 3.60 |
+
+- **How firm the numbers are.** With one package left out of the fit, rule 2 gets `a` from 131.2 to 152.2 and `w` from 15.1 to 17.3 mm, rule 3 gets `a` from 35.81 to 42.04, `w` from 5.1 to 6.0 mm and `c` from 0.5306 to 0.5519. In rule 2 another width costs little: 1 mm more or less adds 0.3 to 0.4 % to the squared error. In rule 3 it adds 3 to 4 %.
+- **Rule 3 is better than rule 2** in every metric for every package here, and both miss most on Cases 4, 5 and 9 in the mean error. The numbers with a package left out are a little too good for rule 3, because its form was chosen on the same samples ([rule-3.md](rule-3.md)).
+
+**What can go wrong on the unseen packages.** `q` takes chiplets of equal power for equally large. That is true in the case files of all ten known packages. If it is not true, each of them gets the mean density; the total stays right. If the count is too low, `P` and `q` are both too low. What guards the count, and that Case 15 is the least certain, stands under rule 1. The fitted numbers hold for the materials and the heatsink of the known packages.
+
+**What the rules know and the networks do not:** the same as rule 1, the total power, and with it the area of the chiplets, from all power maps of a package.
+
+**Sources.** For `P * R_conv`: under rule 1. For the blurred power map: above ("Why these could work"). For `R_s`: [rule-3.md](rule-3.md). That the three are added up, and that one Gaussian serves all packages, is our own simplification.
+
+**How they are scored.** Like rule 1, with the same program and the same checks before the temperatures of the unseen packages are opened. Each rule is one run with its own line in [unseen-runs.md](unseen-runs.md). The second run happens whatever the first one shows. The time per sample contains the blur; the time for `P` and `q`, once per package, stands beside it.
