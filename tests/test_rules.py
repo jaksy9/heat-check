@@ -213,6 +213,7 @@ def test_fit_finds_the_numbers_it_was_made_with():
 def test_one_map_alone_misses_a_chiplet_that_touches():
     first, second = package([APART, TOUCHING]), package([ALL_TOUCH], width=40.0)
     x = np.stack([first[0], second[0], first[1], second[1]])          # two packages in turn, as in S4
-    many, own = one_map.both_ways(x[:, rules.POWER], x, np.array([0, 1, 0, 1]), 2)
+    many, own, size = one_map.three_ways(x[:, rules.POWER], x, np.array([0, 1, 0, 1]), 2).values()
     assert [of.power for of in many] == [150, 110, 150, 110] and [of.power for of in own] == [150, 110, 130, 110]
+    assert [of.power for of in size] == [150, 110, 150, 110]            # three times 25 cells touch in ALL_TOUCH, so that stays one
     assert own[1] == many[1] and many[1].density[90] == pytest.approx(many[0].density[90] * 60 / 40)
