@@ -7,7 +7,17 @@ Engineers who design stacked chips need the temperature inside the package, and 
 No simple physics rule is part of that comparison. This repository adds it: a few rules with at most three fitted numbers, scored with the benchmark's own metric on the same unseen packages.
 
 ## Where it stands
-Nothing is scored yet. The plan and its tasks are in [ROADMAP.md](ROADMAP.md).
+The first of three rules is scored. It is an energy balance with nothing fitted: ambient temperature plus total power times cooling resistance, the same in every cell.
+
+| Mean error (MAE, kelvin) | Unseen packages | Known packages |
+|---|---:|---:|
+| Best network | 8.00 | 0.59 |
+| Rule 1 | 19.78 | 29.10 |
+| Worst network | 39.36 | 3.90 |
+
+On the unseen packages the rule loses to four of the eight networks in this mean error and beats the other four. For the hottest cell seven of the eight are better. On the known packages it loses to all eight. It gets the total power of a package from many of its power maps; a network sees only one map at a time. All metrics, every package and every network: [results/rule1.md](results/rule1.md).
+
+The plan and its tasks are in [ROADMAP.md](ROADMAP.md).
 
 ## How the test stays honest
 - The fitted numbers come from the known packages only.
