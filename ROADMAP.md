@@ -36,7 +36,7 @@ Rule 2 adds the power map blurred by a heat-spreading kernel (two fitted numbers
 ### 5. Write-up
 **Done when:** one page in `docs/` says what was found, with the table, and what it does not show: the truth in the benchmark is itself a simplified simulator, so a physics rule has home advantage.
 
-### 6. Plan for stage 2
+### 6. Plan for stage 2 (done, [plan](docs/stage-2.md))
 **Done when:** one page names the version of the HotSpot simulator, its licence read in full, the settings we have and the ones we lack, and what jaksy9 has to decide. Nothing is built.
 
 ## Ideas
