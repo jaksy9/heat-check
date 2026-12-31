@@ -99,6 +99,11 @@ def test_table_shows_every_metric_and_package_and_every_network():
         assert words in text
 
 
+def test_the_metrics_have_the_names_that_the_benchmark_file_gives_them():
+    assert score.METRICS == {"RMSE": "rmse", "MAE": "mean_absolute_error", "R2": "r2", "MaxAE": "max_absolute_error",
+                             "Peak error": "max_temperature_error", "Top-50 MAE": "topk50_temperature_difference"}
+
+
 def test_the_split_is_the_one_of_the_benchmark():
     assert (score.CASES, score.TRAIN, score.TEST) == (10, 10800, 12000)
 
