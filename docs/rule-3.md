@@ -1,6 +1,6 @@
 # Rule 3: how its new formula was chosen
 
-Task 2 found that the constant in rule 3 is not constant. jaksy9 decided on 31 December 2026 to change the rule before anything is scored on the unseen packages. This page says what replaces the constant, and why. Nothing is frozen here, and nothing of the unseen packages (S5) was opened for it except `manifest.json`.
+Task 2 found that the constant in rule 3 is not constant. jaksy9 decided on 31 December 2026 to change the rule before anything is scored on the unseen packages. This page says what replaces the constant, and why. It was frozen the same day ([in full](rules.md#rules-2-and-3-in-full)). Nothing of the unseen packages (S5) was opened for this page except `manifest.json`.
 
 **In short.** The constant `c` becomes `c * R_s`. `R_s` follows from the convection resistance and the package size ([in full](rules.md)). It is built from a published formula, with one step of our own. The rule keeps three fitted numbers. On known packages that were left out of the fit, the mean error falls from 6.63 to 3.63 K, and it falls for each of the ten.
 
@@ -77,7 +77,7 @@ Made with the code at `18fa943ec916f287b91097baac47b9db4108075e`, the data set a
 | 9 | 5.97 | 4.89 | 0.948 | 15.78 | 8.07 | 10.71 |
 | 10 | 4.10 | 3.34 | 0.976 | 11.59 | 4.00 | 5.53 |
 
-Fitted on all ten, the new rule has `w` = 5.5 mm, `a` = 38.3 K mm²/W and `c` = 0.543. They are fitted again when the rule is frozen.
+Fitted on all ten, the new rule has `w` = 5.5 mm, `a` = 38.3 K mm²/W and `c` = 0.543. The frozen numbers are in [rules.md](rules.md).
 
 ## What this does not show
 - **On known packages the networks are far better.** The best one misses S4 `test` by 0.585 K ([results](https://github.com/Day333/OpenTherm/blob/ed7d3121c981c83316333741b32654c16d277dae/docs/RESULTS.md)). Whether the rule is any good on unseen packages is not known.
@@ -88,5 +88,5 @@ Fitted on all ten, the new rule has `w` = 5.5 mm, `a` = 38.3 K mm²/W and `c` = 
 - **A fourth fitted number would help on average**, 3.13 in place of 3.63 K, but the two smallest packages, Cases 7 and 8, get worse. README.md promises at most three, so it is only an idea in the [roadmap](../ROADMAP.md).
 - **Tried outside the command, and worse on average:** fitting the heatsink's conductivity or its thickness in place of the factor `c`. A few packages get better that way: Cases 5, 7 and 8 with the conductivity, Cases 3, 5 and 7 with the thickness.
 
-## Still open until rules 2 and 3 are frozen
-Here `q` is the power of a chiplet divided by its area, with no power outside the interposer. Total power and chiplet areas came from the case files, which only the known packages have. The blur adds up the 64 x 64 cells with steps of side / 63, and it is not scaled up again at the edge, where a part of the Gaussian lies outside. [rules.md](rules.md) does not say this yet. That, and how `P` and `q` are made from the input channels alone, has to be written down there before the rules are frozen.
+## Settled when the rule was frozen
+Here `q` is the power of a chiplet divided by its area from the case files, which only the known packages have. The frozen rule makes `P` and `q` from the input channels alone, and its numbers are fitted again with them, `w` in steps of 0.1 mm: [rules.md](rules.md#rules-2-and-3-in-full). The blur is the same: it adds up the 64 x 64 cells with steps of side / 63, and it is not scaled up again at the edge, where a part of the Gaussian lies outside. The numbers on this page are the older ones and differ a little: 3.63 K with a package left out, 3.60 K now.

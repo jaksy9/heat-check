@@ -38,6 +38,8 @@ def samples(n):
     x[:, rules.POWER, 10:15, :5] = 60
     x[:, rules.AMBIENT] = 300
     x[:, rules.R_CONV] = 0.1
+    x[:, rules.GRID_X] = np.arange(64)[:, None]      # an interposer of 63 x 63 mm
+    x[:, rules.GRID_Y] = np.arange(64)
     return x
 
 
@@ -45,20 +47,45 @@ def test_unseen_temperatures_stay_closed_when_a_check_fails(tmp_path, opened):
     write(tmp_path / "level5_steady", samples(2), np.full((2, 64, 64), 310.0), ["Case11", "Case15"])
     opened.clear()
     with pytest.raises(ValueError, match="1000 for each"):
-        score.unseen(rules.rule_1, fake_metric, tmp_path / "level5_steady", {})
+        score.unseen(score.RULES[1], fake_metric, tmp_path / "level5_steady", {})
     assert opened == ["input.mat"]
 
 
 def test_unseen_packages_are_scored_one_by_one_after_the_checks(tmp_path, opened, monkeypatch):
-    write(tmp_path / "level5_steady", samples(3), np.full((3, 64, 64), 311.0), ["Case11", "Case11", "Case15"])
+    x = samples(3)
+    x[2, rules.POWER, 10:15, :5] = 40         # Case 15 has 2 x 40 W, Case 11 has 40 and 60 W
+    write(tmp_path / "level5_steady", x, np.full((3, 64, 64), 311.0), ["Case11", "Case11", "Case15"])
     opened.clear()
     monkeypatch.setattr(rules, "unseen_power", lambda x, cases: opened.append("checks") or {"Case11": 100, "Case15": 80})
     good = {score.FILES[3]: score.sha256(tmp_path / score.FILES[3])}
-    out = score.unseen(rules.rule_1, fake_metric, tmp_path / "level5_steady", good)
+    out = score.unseen(score.RULES[1], fake_metric, tmp_path / "level5_steady", good)
     assert opened == ["input.mat", "checks", "output.mat"]
     assert [out["scores"][c]["rmse"] for c in ("all", "Case11", "Case15")] == pytest.approx([5 / 3, 1, 3], abs=1e-4)
     with pytest.raises(SystemExit, match="not the file of this version"):
-        score.unseen(rules.rule_1, fake_metric, tmp_path / "level5_steady", {score.FILES[3]: "0" * 64})
+        score.unseen(score.RULES[1], fake_metric, tmp_path / "level5_steady", {score.FILES[3]: "0" * 64})
+    opened.clear()
+    monkeypatch.setattr(rules, "unseen_power", lambda x, cases: {"Case11": 100, "Case15": 90})
+    with pytest.raises(SystemExit, match="not the ones that passed the checks"):
+        score.unseen(score.RULES[1], fake_metric, tmp_path / "level5_steady", good)
+    assert opened == ["input.mat"]
+
+
+def test_rules_2_and_3_get_the_densities_of_their_own_package(tmp_path, monkeypatch):
+    x = samples(4)
+    x[0, rules.POWER, :5, 5:10] = 40                                 # touches the other 40 W, and covers more than sample 2 does
+    x[1::2, rules.POWER, 10:15, :5] = 40
+    x[1::2, rules.GRID_X:rules.GRID_Y + 1] /= 2                      # the second package is smaller, so its powers are denser
+    cases = ["Case11", "Case15"] * 2
+    monkeypatch.setattr(rules, "unseen_power", lambda x, cases: {"Case11": 100, "Case15": 80})
+    of = {c: rules.package(x[k::2, rules.POWER], *rules.sides(x[k::2])) for k, c in enumerate(cases[:2])}
+    assert of["Case11"].density == pytest.approx({40: 40 / 37.5, 60: 2.4}) and of["Case15"].density == pytest.approx({40: 6.4})
+    for number, rule in ((2, rules.rule_2), (3, rules.rule_3)):
+        t = np.concatenate([rule(x[i:i + 1], of[cases[i]]) for i in range(4)])
+        folder = tmp_path / f"rule{number}" / "level5_steady"
+        folder.parent.mkdir()
+        write(folder, x, t, cases)
+        out = score.unseen(score.RULES[number], fake_metric, folder, {score.FILES[3]: score.sha256(folder / "output.mat")})
+        assert out["scores"]["all"]["rmse"] == 0
 
 
 def test_known_packages_get_their_power_from_train_and_are_scored_on_test(tmp_path, monkeypatch):
@@ -69,9 +96,23 @@ def test_known_packages_get_their_power_from_train_and_are_scored_on_test(tmp_pa
     t = np.full((8, 64, 64), -1e6)            # a wrong part would show
     t[6], t[7] = 310, 304
     write(tmp_path / "s4", x, t)
-    out = score.known(rules.rule_1, fake_metric, tmp_path / "s4")
+    out = score.known(score.RULES[1], fake_metric, tmp_path / "s4")
     assert out["total_power_W"] == {"Case1": 100, "Case2": 40} and out["samples"] == 2
     assert out["scores"]["all"]["rmse"] == pytest.approx(0, abs=1e-4) and list(out["scores"]) == ["all", "Case1", "Case2"]
+
+
+@pytest.mark.parametrize("number, rule", [(2, rules.rule_2), (3, rules.rule_3)])
+def test_known_packages_keep_their_own_size_and_maps(tmp_path, monkeypatch, number, rule):
+    for name, value in (("CASES", 2), ("TRAIN", 4), ("TEST", 6)):
+        monkeypatch.setattr(score, name, value)
+    x = samples(8)
+    x[0, rules.POWER, :5, 5:10] = 40                                 # Case 1 shows another covered area in its first map
+    x[1::2, rules.GRID_X:rules.GRID_Y + 1] /= 2                      # Case 2 is smaller
+    of = [rules.package(x[k:4:2, rules.POWER], *rules.sides(x[k:k + 1])) for k in (0, 1)]
+    t = np.full((8, 64, 64), -1e6)
+    t[6], t[7] = rule(x[6:7], of[0])[0], rule(x[7:8], of[1])[0]
+    write(tmp_path / "s4", x, t)
+    assert score.known(score.RULES[number], fake_metric, tmp_path / "s4")["scores"]["all"]["rmse"] == 0
 
 
 def test_only_a_frozen_rule_is_scored():
