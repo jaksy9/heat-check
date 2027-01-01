@@ -2,7 +2,7 @@
 
 **Goal.** Find out whether fast temperature predictors for stacked chips can be trusted on chip packages they have never seen.
 
-**What we have.** All three rules are scored ([1](results/rule1.md), [2](results/rule2.md), [3](results/rule3.md)). On the unseen packages the mean error is 19.78 K with nothing fitted, 4.83 K with two fitted numbers and 2.24 K with three. Rules 2 and 3 beat all eight networks there in all six metrics of the paper, but not on every package. Rule 1 loses to four of them, for the hottest cell to seven. The rules see many power maps of a package, a network one; it is open whether they would win with one map too ([one-map.md](docs/one-map.md)). On the known packages they miss by 29.09, 7.48 and 3.45 K; all eight networks beat rules 1 and 2 there, seven beat rule 3. The benchmark [OpenTherm](https://github.com/Day333/OpenTherm) compares eight neural networks. On packages like the ones they trained on, the best one misses by 0.585 K. On five unseen packages the best one misses by 8.00 K and the second-best family by 17.37 K. The benchmark itself compares no simple physics rule.
+**What we have.** All rules are scored ([1](results/rule1.md), [2](results/rule2.md), [3](results/rule3.md), [4](results/rule4.md), [5](results/rule5.md)). On the unseen packages the mean error is 19.78 K with nothing fitted, 4.83 K with two fitted numbers and 2.24 K with three. Rules 2 and 3 beat all eight networks there in all six metrics of the paper, but not on every package. Rule 1 loses to four of them, for the hottest cell to seven. These rules see many power maps of a package, a network one. With one map they win there too: rules 4 and 5, which are rules 2 and 3 with one map, miss by 4.81 and 2.22 K ([one-map.md](docs/one-map.md)). On the known packages they miss by 29.09, 7.48 and 3.45 K; rules 4 and 5 by 8.96 and 5.55 K. All eight networks beat rules 1, 2, 4 and 5 there, seven beat rule 3. The benchmark [OpenTherm](https://github.com/Day333/OpenTherm) compares eight neural networks. On packages like the ones they trained on, the best one misses by 0.585 K. On five unseen packages the best one misses by 8.00 K and the second-best family by 17.37 K. The benchmark itself compares no simple physics rule.
 
 **The approved scope (31 December 2026)**
 - Stage 1: enter simple physics rules into the unseen-package test.
@@ -33,11 +33,11 @@ Energy balance: every cell gets ambient temperature plus total power times conve
 Rule 2 adds the power map blurred by a heat-spreading kernel (two fitted numbers). Rule 3 adds how much the spreading resistance of the heatsink grows with `R_conv`: built from a published formula, with one fitted factor (three in total, [how it was chosen](docs/rule-3.md)).
 **Done when:** both are fitted on the known packages only, frozen in `docs/rules.md`, and then scored once like rule 1.
 
-### 7. Score rules 2 and 3 with one map (now, before the write-up)
+### 7. Score rules 2 and 3 with one map (done, [rule 4](results/rule4.md), [rule 5](results/rule5.md))
 Decided by jaksy9 on 1 January 2027. Rules 2 and 3 see many power maps of a package, a network one. Rules 4 and 5 are the same rules with the map of the sample alone. Nothing is fitted again.
 **Done when:** the way to read one map is chosen on the known packages, both rules are frozen in `docs/rules.md`, and then scored once like rules 2 and 3.
 
-### 5. Write-up
+### 5. Write-up (now)
 **Done when:** one page in `docs/` says what was found, with the table, and what it does not show: the truth in the benchmark is itself a simplified simulator, so a physics rule has home advantage.
 
 ### 6. Plan for stage 2 (done, [plan](docs/stage-2.md))

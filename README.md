@@ -7,25 +7,29 @@ Engineers who design stacked chips need the temperature inside the package, and 
 No simple physics rule is part of that comparison. This repository adds it: a few rules with at most three fitted numbers, scored with the benchmark's own metric on the same unseen packages.
 
 ## Where it stands
-All three rules are scored. Rule 1 is an energy balance with nothing fitted: ambient temperature plus total power times cooling resistance, the same in every cell. Rule 2 adds the power map, blurred (two fitted numbers). Rule 3 also adds how much the heatsink's spreading resistance grows with the cooling resistance (three fitted numbers).
+All rules are scored. Rule 1 is an energy balance with nothing fitted: ambient temperature plus total power times cooling resistance, the same in every cell. Rule 2 adds the power map, blurred (two fitted numbers). Rule 3 also adds how much the heatsink's spreading resistance grows with the cooling resistance (three fitted numbers). Rules 4 and 5 are rules 2 and 3 with a single power map, as a network gets it.
 
 | Mean error (MAE, kelvin) | Unseen packages | Known packages |
 |---|---:|---:|
+| Rule 5 (rule 3 with one map) | 2.22 | 5.55 |
 | Rule 3 | 2.24 | 3.45 |
+| Rule 4 (rule 2 with one map) | 4.81 | 8.96 |
 | Rule 2 | 4.83 | 7.48 |
 | Best network | 8.00 | 0.59 |
 | Rule 1 | 19.78 | 29.09 |
 | Worst network | 39.36 | 3.90 |
 
-**On the unseen packages** rules 2 and 3 beat all eight networks in each of the six metrics that the benchmark reports. Not on every single package: on Case 12 two networks have a smaller RMSE than rule 3 (5.12 K; U-Net 3.25, SAU-FNO 4.71) and three a smaller one than rule 2 (9.71 K). On Case 11 two are better than rule 2, on Case 14 the best network is level with it (7.50 and 7.49 K). The paper gives only the RMSE for each package.
+**On the unseen packages** rules 2 to 5 beat all eight networks in each of the six metrics that the benchmark reports. Not on every single package: on Case 12 two networks have a smaller RMSE than rules 3 and 5 (5.12 and 5.10 K; U-Net 3.25, SAU-FNO 4.71) and three a smaller one than rules 2 and 4 (9.71 and 9.72 K). On Case 11 two are better than rules 2 and 4, on Case 14 the best network is level with them (7.50 K; 7.49 and 7.47 K). The paper gives only the RMSE for each package.
 
 There rule 1 loses to four of the eight networks in the mean error, to five for the worst cell and to seven for the hottest cell. On Case 13 it beats every network, on Case 12 it is worse than all of them (51.93 K).
 
-**On the known packages** the networks win. All eight beat rules 1 and 2 in every metric, and seven of the eight beat rule 3. The known packages have more power (829 W on average, the unseen ones 524 W), so the two columns of the table cannot be compared in kelvin.
+**On the known packages** the networks win. All eight beat rules 1, 2, 4 and 5 in every metric, and seven of the eight beat rule 3. The known packages have more power (829 W on average, the unseen ones 524 W), so the two columns of the table cannot be compared in kelvin.
 
-**The comparison is not even.** A rule gets the total power and the chiplet areas of a package from many of its power maps; a network sees only one map at a time. With one map, rule 3 gets 5.8 K on known packages in place of 3.4 K (S4 `val`), with the best of seven ways to read the map. Whether rules 2 and 3 would still beat the best network on the unseen packages with one map is open ([details](docs/one-map.md)). And the truth is a simulator built on the same physics ([more](#what-a-result-will-not-show)).
+**One map or many.** Rules 1 to 3 get the total power and the chiplet areas of a package from many of its power maps; a network sees only one map at a time. Rules 4 and 5 see one map too. On the unseen packages that costs them next to nothing: read [as they do](docs/one-map.md), one map shows the same total power as all maps together in every sample of four packages and in 94 % of Case 14. On the known packages it often does not, because chiplets of equal power touch there or cover only a few cells, and the rules lose 1.5 and 2.1 K. So the lead does not come from the many maps, but it holds for packages whose maps can be read.
 
-Every metric, package and network: [rule 1](results/rule1.md), [rule 2](results/rule2.md), [rule 3](results/rule3.md). Three more that the benchmark's metric file returns are in the `.json` files beside them.
+**What stays uneven.** The truth is a simulator built on the same physics ([more](#what-a-result-will-not-show)). And rules 4 and 5 were frozen when the scores of rules 1 to 3 on the unseen packages were known; only the way to read one map is new in them, chosen on known packages.
+
+Every metric, package and network: [rule 1](results/rule1.md), [rule 2](results/rule2.md), [rule 3](results/rule3.md), [rule 4](results/rule4.md), [rule 5](results/rule5.md). Three more that the benchmark's metric file returns are in the `.json` files beside them.
 
 The plan and its tasks are in [ROADMAP.md](ROADMAP.md).
 
@@ -36,7 +40,7 @@ The plan and its tasks are in [ROADMAP.md](ROADMAP.md).
 - Every result names the version of the code and of the data.
 
 ## What a result will not show
-The truth in the benchmark is itself a simplified simulator. A rule built on the same physics has home advantage. A good score can mean that the networks have not learned the physics of the benchmark, or only that one map does not show them the total power. It does not mean that the rule is right for real chips.
+The truth in the benchmark is itself a simplified simulator. A rule built on the same physics has home advantage. A good score can mean that the networks have not learned the physics of the benchmark. It does not mean that the rule is right for real chips.
 
 ## Use
 ```
