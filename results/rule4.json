@@ -1,0 +1,315 @@
+{
+ "rule": 4,
+ "rule_frozen_at": "faaa0d7dbc0e95416b29f88912d86641e7970e82",
+ "unseen_packages": true,
+ "command": "python -m heat_check.score --rule 4 --data DATASETS --opentherm OPENTHERM --repo NAME --data-revision 104ea6090fc757f047f441cc0ca7bd20e7870075",
+ "code_commit": "f9de49a8a6b2857eb22b4bad8d3efdd0615fe912",
+ "data_revision": "104ea6090fc757f047f441cc0ca7bd20e7870075",
+ "opentherm_commit": "ed7d3121c981c83316333741b32654c16d277dae",
+ "metrics_sha256": "88d2490f92020494d476f45cd2591403c0c051cdef0ff89ed02164b7f5fcfd40",
+ "data_sha256": {
+  "level4_steady/input.mat": "a90cdae1844ef0dbeb8b85c6cc6c7ac4ba4391a886b09be4e970b1c76f1c9fcd",
+  "level4_steady/output.mat": "9594aa6ddeaeff0c818dfaea44e3761a06ebc9808045bfa5af69c4839c8a64b3",
+  "level5_steady/input.mat": "3672d29eaf627f8ead5db926e7912c508208a2e0c51d97de198ea096b90d0216",
+  "level5_steady/output.mat": "8702b7a71c593c13abe7ebfd98ae2bab3d70ffbaa1fc2d2ef495fdf5686723e7"
+ },
+ "known": {
+  "samples": 3000,
+  "total_power_W": {
+   "Case1": 780.0,
+   "Case2": 370.0,
+   "Case3": 680.0,
+   "Case4": 1535.0,
+   "Case5": 1020.0,
+   "Case6": 852.0,
+   "Case7": 260.0,
+   "Case8": 240.0,
+   "Case9": 1548.0,
+   "Case10": 1006.0
+  },
+  "power_from_one_map": {
+   "Case1": {
+    "mean_W": 599.4166666666666,
+    "too_low": 0.61,
+    "too_high": 0.0
+   },
+   "Case2": {
+    "mean_W": 369.25,
+    "too_low": 0.016666666666666666,
+    "too_high": 0.0
+   },
+   "Case3": {
+    "mean_W": 677.3,
+    "too_low": 0.03333333333333333,
+    "too_high": 0.0
+   },
+   "Case4": {
+    "mean_W": 1347.6666666666667,
+    "too_low": 0.4033333333333333,
+    "too_high": 0.0
+   },
+   "Case5": {
+    "mean_W": 935.1666666666666,
+    "too_low": 0.33,
+    "too_high": 0.016666666666666666
+   },
+   "Case6": {
+    "mean_W": 836.7533333333333,
+    "too_low": 0.14333333333333334,
+    "too_high": 0.03
+   },
+   "Case7": {
+    "mean_W": 253.81333333333333,
+    "too_low": 0.26666666666666666,
+    "too_high": 0.03666666666666667
+   },
+   "Case8": {
+    "mean_W": 240.16,
+    "too_low": 0.02666666666666667,
+    "too_high": 0.056666666666666664
+   },
+   "Case9": {
+    "mean_W": 1513.5466666666666,
+    "too_low": 0.11666666666666667,
+    "too_high": 0.39666666666666667
+   },
+   "Case10": {
+    "mean_W": 1042.68,
+    "too_low": 0.06,
+    "too_high": 0.94
+   }
+  },
+  "machine": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+  "ms_per_sample": 1.4830985690000016,
+  "scores": {
+   "all": {
+    "rmse": 10.073088250485888,
+    "r2": 0.7872063413602122,
+    "r2_per_sample": -0.42235065265367444,
+    "max_absolute_error": 18.240583272298178,
+    "mean_absolute_error": 8.960944403134286,
+    "mape_percent": 2.4247152421568865,
+    "pape_percent": 4.90151156327587,
+    "max_temperature_error": 12.555609690348307,
+    "topk50_temperature_difference": 12.977884727783206
+   },
+   "Case1": {
+    "rmse": 13.56200190696091,
+    "r2": 0.5178061551088586,
+    "r2_per_sample": -1.163875900121312,
+    "max_absolute_error": 21.372413736979166,
+    "mean_absolute_error": 12.401617350752154,
+    "mape_percent": 3.3798374361106136,
+    "pape_percent": 5.714067910395266,
+    "max_temperature_error": 17.893486531575522,
+    "topk50_temperature_difference": 18.180362070719394
+   },
+   "Case2": {
+    "rmse": 3.5655726229005804,
+    "r2": 0.9180517872515901,
+    "r2_per_sample": 0.6102589797424256,
+    "max_absolute_error": 7.537926330566406,
+    "mean_absolute_error": 3.0383085930595795,
+    "mape_percent": 0.9112610870823592,
+    "pape_percent": 2.2216548142639123,
+    "max_temperature_error": 5.26574951171875,
+    "topk50_temperature_difference": 5.279051961263021
+   },
+   "Case3": {
+    "rmse": 9.60476267141594,
+    "r2": 0.8198192163554021,
+    "r2_per_sample": 0.20011124139214698,
+    "max_absolute_error": 20.109090067545573,
+    "mean_absolute_error": 7.765876101901134,
+    "mape_percent": 2.1985224801473517,
+    "pape_percent": 5.466301885569526,
+    "max_temperature_error": 13.429731750488282,
+    "topk50_temperature_difference": 15.130688755289706
+   },
+   "Case4": {
+    "rmse": 17.503714550783048,
+    "r2": 0.5207139833753933,
+    "r2_per_sample": -0.8781106823288066,
+    "max_absolute_error": 27.574762471516927,
+    "mean_absolute_error": 16.47950001694262,
+    "mape_percent": 4.258066098883246,
+    "pape_percent": 7.071023462880636,
+    "max_temperature_error": 21.442530822753906,
+    "topk50_temperature_difference": 21.420351682535827
+   },
+   "Case5": {
+    "rmse": 15.919225808609347,
+    "r2": 0.6461645993341943,
+    "r2_per_sample": -1.0217299178291928,
+    "max_absolute_error": 27.08327392578125,
+    "mean_absolute_error": 14.039415394191941,
+    "mape_percent": 3.6552674536190306,
+    "pape_percent": 6.931226020652983,
+    "max_temperature_error": 16.00316884358724,
+    "topk50_temperature_difference": 17.22834487101236
+   },
+   "Case6": {
+    "rmse": 8.216017587583478,
+    "r2": 0.8117046239323648,
+    "r2_per_sample": -0.05768623436115872,
+    "max_absolute_error": 16.922696329752604,
+    "mean_absolute_error": 7.144300345107913,
+    "mape_percent": 2.013637080519479,
+    "pape_percent": 4.721871161826829,
+    "max_temperature_error": 9.39219248453776,
+    "topk50_temperature_difference": 9.882566182454426
+   },
+   "Case7": {
+    "rmse": 4.115942113667024,
+    "r2": 0.9279065720575054,
+    "r2_per_sample": 0.09825283688489092,
+    "max_absolute_error": 9.168465576171876,
+    "mean_absolute_error": 3.3876897159218786,
+    "mape_percent": 0.9954157340485816,
+    "pape_percent": 2.633929130926827,
+    "max_temperature_error": 7.665759887695312,
+    "topk50_temperature_difference": 8.228620220947267
+   },
+   "Case8": {
+    "rmse": 3.268892910872765,
+    "r2": 0.9625186699308398,
+    "r2_per_sample": 0.21224970696118617,
+    "max_absolute_error": 7.458499552408854,
+    "mean_absolute_error": 2.6522928934544323,
+    "mape_percent": 0.7777666356739315,
+    "pape_percent": 2.1604673591035435,
+    "max_temperature_error": 6.20595438639323,
+    "topk50_temperature_difference": 6.446340810139973
+   },
+   "Case9": {
+    "rmse": 15.640250858645622,
+    "r2": 0.6936265790229179,
+    "r2_per_sample": -1.4907804705949639,
+    "max_absolute_error": 26.698335978190105,
+    "mean_absolute_error": 14.517832445576786,
+    "mape_percent": 3.7894571909114854,
+    "pape_percent": 7.008672452923372,
+    "max_temperature_error": 18.626415405273438,
+    "topk50_temperature_difference": 18.432979943847677
+   },
+   "Case10": {
+    "rmse": 9.334501473420255,
+    "r2": 0.8460153384410347,
+    "r2_per_sample": -0.7321960862819427,
+    "max_absolute_error": 18.480368754069012,
+    "mean_absolute_error": 8.182611174434424,
+    "mape_percent": 2.2679212245728584,
+    "pape_percent": 5.085901434215737,
+    "max_temperature_error": 9.631107279459636,
+    "topk50_temperature_difference": 9.549540779622383
+   }
+  }
+ },
+ "unseen": {
+  "samples": 5000,
+  "total_power_W": {
+   "Case11": 596.3670010566711,
+   "Case12": 1227.5610046386719,
+   "Case13": 148.27250027656555,
+   "Case14": 308.0,
+   "Case15": 339.9197025299072
+  },
+  "power_from_one_map": {
+   "Case11": {
+    "mean_W": 596.3670010566711,
+    "too_low": 0.0,
+    "too_high": 0.0
+   },
+   "Case12": {
+    "mean_W": 1227.5610046386719,
+    "too_low": 0.0,
+    "too_high": 0.0
+   },
+   "Case13": {
+    "mean_W": 148.27250027656555,
+    "too_low": 0.0,
+    "too_high": 0.0
+   },
+   "Case14": {
+    "mean_W": 307.236,
+    "too_low": 0.059,
+    "too_high": 0.004
+   },
+   "Case15": {
+    "mean_W": 339.9197025299072,
+    "too_low": 0.0,
+    "too_high": 0.0
+   }
+  },
+  "machine": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+  "ms_per_sample": 1.4549623648000023,
+  "scores": {
+   "all": {
+    "rmse": 5.459787747099291,
+    "r2": 0.9571964705885189,
+    "r2_per_sample": -0.30713839455242653,
+    "max_absolute_error": 11.783477661132812,
+    "mean_absolute_error": 4.814710128670931,
+    "mape_percent": 1.377459363037663,
+    "pape_percent": 3.3107724966812655,
+    "max_temperature_error": 8.762713745117187,
+    "topk50_temperature_difference": 8.513052830322252
+   },
+   "Case11": {
+    "rmse": 5.548748442197303,
+    "r2": 0.7591074714656932,
+    "r2_per_sample": -1.308275602907993,
+    "max_absolute_error": 8.641409423828126,
+    "mean_absolute_error": 5.295843225479126,
+    "mape_percent": 1.5733326497914633,
+    "pape_percent": 2.5580045999556122,
+    "max_temperature_error": 6.698869659423828,
+    "topk50_temperature_difference": 6.590679248657225
+   },
+   "Case12": {
+    "rmse": 9.716449900439729,
+    "r2": 0.9161607192677917,
+    "r2_per_sample": -0.23522854426445278,
+    "max_absolute_error": 18.486715850830077,
+    "mean_absolute_error": 8.708384807676078,
+    "mape_percent": 2.2966599054960732,
+    "pape_percent": 4.894432088686167,
+    "max_temperature_error": 9.310038940429688,
+    "topk50_temperature_difference": 9.025439750366212
+   },
+   "Case13": {
+    "rmse": 1.9579086702502448,
+    "r2": 0.9528992311365024,
+    "r2_per_sample": 0.060780100115078894,
+    "max_absolute_error": 8.146155853271484,
+    "mean_absolute_error": 1.566641262166202,
+    "mape_percent": 0.48759670015572965,
+    "pape_percent": 2.4805743309011743,
+    "max_temperature_error": 6.780755676269531,
+    "topk50_temperature_difference": 6.240400572509765
+   },
+   "Case14": {
+    "rmse": 7.470579930830096,
+    "r2": 0.8029967032339896,
+    "r2_per_sample": 0.47609779913321365,
+    "max_absolute_error": 18.547086547851563,
+    "mean_absolute_error": 6.13281176559627,
+    "mape_percent": 1.814363791395972,
+    "pape_percent": 5.0785111344405465,
+    "max_temperature_error": 18.515713958740236,
+    "topk50_temperature_difference": 18.30029941772461
+   },
+   "Case15": {
+    "rmse": 2.6052517917790197,
+    "r2": 0.9517202962453749,
+    "r2_per_sample": -0.5290657248379699,
+    "max_absolute_error": 5.096020629882813,
+    "mean_absolute_error": 2.3698695824369787,
+    "mape_percent": 0.7153437683490826,
+    "pape_percent": 1.5423403294228437,
+    "max_temperature_error": 2.508190490722656,
+    "topk50_temperature_difference": 2.408445162353518
+   }
+  }
+ }
+}
