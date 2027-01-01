@@ -136,7 +136,7 @@ Rules 2 and 3 take the total power `P` and the power density `q` from all power 
 
 Everything else is as in [rules 2 and 3](#rules-2-and-3-in-full).
 
-**How this way was chosen.** On S4 `val`, among seven ways: [one-map.md](one-map.md). Nothing was fitted again: `a`, `w` and `c` are those of rules 2 and 3, which were fitted with the total power from many maps. The 1.5 is the limit that `chiplets` in the same file has used since rule 1. It was not varied.
+**How this way was chosen.** On S4 `val`, among seven ways: [one-map.md](one-map.md). Nothing was fitted again: `a`, `w` and `c` are those of rules 2 and 3, which were fitted with the total power from many maps. The factor 1.5 was taken over from `chiplets` in the same file, where it is used since rule 1; there it multiplies the median area, here the smallest product. It was not varied.
 
 **What was known before.** The scores of rules 1 to 3 on the unseen packages were public. Their formulas and numbers are not touched here. The way to read a map was chosen on known packages alone.
 
