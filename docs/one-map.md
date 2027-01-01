@@ -78,6 +78,9 @@ Made with the code at `faaa0d7dbc0e95416b29f88912d86641e7970e82`, the data set a
 
     python tools/one_map.py --data DATASETS --opentherm OPENTHERM
 
+## On the unseen packages
+Scored once, after this way was frozen ([rule 4](../results/rule4.md), [rule 5](../results/rule5.md)): one map costs next to nothing there. The mean error is 4.81 K for rule 4 (rule 2: 4.83 K) and 2.22 K for rule 5 (rule 3: 2.24 K). One map shows the same total power as all maps together in every sample of Cases 11, 12, 13 and 15 and in 94 % of Case 14.
+
 ## What this does not show
 - **The way that was taken is not the best everywhere.** For rule 3 "smallest lines, for each area" is a little better in R2, peak error and Top-50 MAE, for rule 2 in every metric. "Mean lines, in total" is as good within 0.02 K in the mean error over all samples.
 - **There can be better ways.** Two chiplets that touch in line, edge to edge, are not told apart. That costs most in Cases 1 and 4. Small chiplets on coarse cells are counted too often, in Case 10 in most maps.
