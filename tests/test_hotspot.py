@@ -168,3 +168,12 @@ def test_build_wants_the_right_commit(tmp_path):
     subprocess.run(["git", "-c", "user.name=a", "-c", "user.email=a@b", "commit", "-q", "--allow-empty", "-m", "x"], cwd=tmp_path, check=True)
     with pytest.raises(SystemExit):
         hotspot.build(tmp_path, tmp_path / "new")
+
+
+def test_a_run_that_does_not_end_is_stopped_and_gives_no_numbers(tmp_path):
+    program = tmp_path / "hotspot"
+    program.write_text("#!/bin/sh\nexec sleep 20\n")
+    program.chmod(0o755)
+    sample = hotspot.Sample((40.0, 40.0), np.array([100.0]), np.array([[10.0], [10.0]]), 1.0, 0.05, 318.15)
+    t, seconds = hotspot.run(program, hotspot.Settings(), sample, np.array([[15.0], [15.0]]), limit=0.3)
+    assert t.shape == (64, 64) and np.isnan(t).all() and seconds == 0.3

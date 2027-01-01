@@ -38,6 +38,7 @@ from heat_check import hotspot, layout, score  # noqa: E402
 from heat_check.placing import Placing, place  # noqa: E402
 
 SEARCH, CONFIRM = range(20), range(5000, 5100)
+LIMIT = 180         # seconds for a run with the second path
 PAPER = hotspot.Settings()
 MIXED = replace(PAPER, k=(1 / 3.33, 70.8, 112.0, 1.6, 100.0, 4.0), k_bumps=124.6)      # the copper mixtures of ATPlace2.5D
 CHOSEN = replace(MIXED, frame=0.05, k_frame=124.6)
@@ -139,7 +140,9 @@ def simulated(args: argparse.Namespace, program: Path, kind: str, number: int) -
     if kind == "all layers":                                    # the largest difference to the equations
         t, seconds = hotspot.run(program, settings, sample, at, all_layers=True)
         return np.abs(t - hotspot.solve(settings, sample, at)[0]).max(), seconds
-    return hotspot.run(program, replace(settings, second_path=kind == "second path"), sample, at)
+    if kind == "second path":                                   # the program's repetition does not always settle with it
+        return hotspot.run(program, replace(settings, second_path=True), sample, at, limit=LIMIT)
+    return hotspot.run(program, settings, sample, at)
 
 
 def main() -> None:
@@ -185,9 +188,13 @@ def main() -> None:
                 print(name, {k: round(v, 4) for k, v in out["variants"][name]["all"].items()}, file=sys.stderr, flush=True)
         for kind in {"program": ("moved", "from the map", "second path"), "confirm": ("moved", "from the map")}.get(args.step, ()):
             maps, seconds = zip(*pool.map(partial(real, args, program, kind), numbers))
-            same = np.abs(np.array(maps) - truth[:, 0]) < 0.005
-            out[f"{kind}, program"] = {"scores": judged(list(maps)), "cells with the same two decimals": round(float(same.mean()), 4),
-                                       "seconds": round(float(np.mean(seconds)), 2), "MAE of each sample": np.abs(np.array(maps) - truth[:, 0]).mean((1, 2)).round(4).tolist()}
+            off = np.abs(np.array(maps) - truth[:, 0])
+            settled = np.isfinite(off).all((1, 2))
+            out[f"{kind}, program"] = {"scores": judged(list(maps)) if settled.all() else None,
+                                       "cells with the same two decimals": round(float((off < 0.005).mean()), 4),
+                                       "seconds": round(float(np.mean(seconds)), 2),
+                                       "MAE of each sample": [round(float(one.mean()), 4) if ok else None for one, ok in zip(off, settled)],
+                                       "largest error of each sample": [round(float(one.max()), 4) if ok else None for one, ok in zip(off, settled)]}
         if args.step == "program":
             out["largest difference between equations and program in any layer"] = max(float(d) for d, _ in pool.map(partial(real, args, program, "all layers"), numbers))
     text = json.dumps(out, indent=1)

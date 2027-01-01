@@ -291,14 +291,21 @@ def write_files(folder: Path, s: Settings, sample: Sample, at: np.ndarray) -> li
     return [part for key, v in values.items() for part in (f"-{key}", repr(v) if isinstance(v, float) else str(v))]
 
 
-def run(program: Path, s: Settings, sample: Sample, at: np.ndarray, all_layers: bool = False) -> tuple:
-    """The map that HotSpot writes, (64, 64), or with `all_layers` (layers, 64, 64), in K, and the seconds it took. Its own hotspot.config gives what `write_files` does not set."""
+def run(program: Path, s: Settings, sample: Sample, at: np.ndarray, all_layers: bool = False, limit: float | None = None) -> tuple:
+    """The map that HotSpot writes, (64, 64), or with `all_layers` (layers, 64, 64), in K, and the seconds it took.
+
+    Its own hotspot.config gives what `write_files` does not set. A run that takes longer than `limit` seconds is stopped and
+    gives a map without numbers (nan). HotSpot itself writes nan if its repetition runs away.
+    """
     env = {**os.environ, **({"HEAT_CHECK_ALL_LAYERS": "1"} if all_layers else {})}
     with tempfile.TemporaryDirectory() as name:
         folder = Path(name)
         command = [str(program), "-c", str(Path(program).parent / "hotspot.config"), *write_files(folder, s, sample, at)]
         start = time.perf_counter()
-        done = subprocess.run(command, capture_output=True, text=True, env=env)
+        try:
+            done = subprocess.run(command, capture_output=True, text=True, env=env, timeout=limit)
+        except subprocess.TimeoutExpired:
+            return np.full((64, 64), np.nan), float(limit)
         seconds = time.perf_counter() - start
         if done.returncode or not (folder / "grid").exists():
             raise RuntimeError(re.sub(r"\s+", " ", done.stdout[-500:] + done.stderr[-500:]))
