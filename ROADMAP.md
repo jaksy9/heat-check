@@ -15,7 +15,11 @@
 - a result without the commit of the code and the version of the data
 
 ## Tasks
-Only one task is "now". Order and content are decided by jaksy9. All tasks below are done, so none is "now". Stage 2 starts only with a new OK from jaksy9.
+Only one task is "now". Order and content are decided by jaksy9. Stage 1 is finished. jaksy9 approved the [plan for stage 2](docs/stage-2.md) on 1 January 2027. As the plan recommends, its first step comes alone (task 8), and the rest waits for a second OK.
+
+### 8. Find the settings of the simulator (now, [page](docs/hotspot.md))
+Step 1 of the [plan](docs/stage-2.md#how-it-would-go): run HotSpot 6.0 on a few known samples (S4 `train`) with each variant of the open settings, and see which one gives the benchmark's temperatures back.
+**Done when:** [docs/hotspot.md](docs/hotspot.md) says how close every variant comes, and whether the best one keeps the limits that were written there before the first run. If none does: stop and ask jaksy9.
 
 ### 1. Check the workplace (done, [table](docs/workplace.md))
 Try every tool once in a cloud session: the tests and the check, fetching the benchmark at its fixed commit, one file from the private data set, one small upload to it, web search, web fetch, the sub-agents. No repairs, only a table.
