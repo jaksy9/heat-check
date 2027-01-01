@@ -20,8 +20,8 @@ The factor `c` has no unit. The source, our own step in it, the comparison with 
 | 1. Energy balance ([in full](#rule-1-in-full)) | `T_amb + P * R_conv` | none | 31 December 2026, `716aa1ccc0473acfb537e26ad9b0a154290b040e` |
 | 2. Energy balance plus spreading ([in full](#rules-2-and-3-in-full)) | `T_amb + P * R_conv + a * (G(w) * q)` | `a` = 146.0, `w` = 16.6 | 31 December 2026, `7cb3a079a8eb3a8aa65889c10661e73e603251f4` |
 | 3. Rule 2 plus heatsink spreading ([in full](#rules-2-and-3-in-full)) | `T_amb + P * (R_conv + c * R_s) + a * (G(w) * q)` | `a` = 38.36, `w` = 5.5, `c` = 0.542 | 31 December 2026, `7cb3a079a8eb3a8aa65889c10661e73e603251f4` |
-| 4. Rule 2 with one map ([in full](#rules-4-and-5-in-full)) | as rule 2, `P` and `q` from the map of the sample alone | those of rule 2, nothing new | 1 January 2027, `9417c2140e4b53f6074570bf6971528cc1d54195` |
-| 5. Rule 3 with one map ([in full](#rules-4-and-5-in-full)) | as rule 3, `P` and `q` from the map of the sample alone | those of rule 3, nothing new | 1 January 2027, `9417c2140e4b53f6074570bf6971528cc1d54195` |
+| 4. Rule 2 with one map ([in full](#rules-4-and-5-in-full)) | as rule 2, `P` and `q` from the map of the sample alone | those of rule 2, nothing new | 1 January 2027, `faaa0d7dbc0e95416b29f88912d86641e7970e82` |
+| 5. Rule 3 with one map ([in full](#rules-4-and-5-in-full)) | as rule 3, `P` and `q` from the map of the sample alone | those of rule 3, nothing new | 1 January 2027, `faaa0d7dbc0e95416b29f88912d86641e7970e82` |
 
 For rules 1 and 2 the formula stayed as planned; the way from the input channels to `P` and `q` was added. The rest in rule 3 was changed before anything was scored on the unseen packages ([why](rule-3.md)). When rules 2 and 3 were frozen, the score of rule 1 on the unseen packages was already public. Neither formula was changed after it. The way to `q` and the fitted numbers were settled after it, on known packages alone.
 
@@ -131,7 +131,7 @@ Rules 2 and 3 take the total power `P` and the power density `q` from all power 
 **How one map is read.** Chiplets of equal power that touch look like one area. Chiplets of equal power are taken for equally large rectangles. For every power value in the map:
 1. **Lines.** For each cell with this power, count the cells of the unbroken line with this power that runs through it along the first side, and the same along the second side. Multiply the two. In a chiplet that stands alone, this is its number of cells. Where a line runs on into a chiplet that touches, it is more.
 2. **Size of one chiplet, in cells:** the mean of these products over all cells with this power, without products above 1.5 times the smallest one.
-3. **Number of chiplets:** connect the cells of equal power over their four sides, as in rule 1. Each connected area holds its number of cells divided by the size of one chiplet, rounded to a whole number (a half to the even one), at least one. Add up the areas.
+3. **Number of chiplets:** connect the cells of equal power over their four sides, as in rule 1. Each connected area holds its number of cells divided by the size of one chiplet, rounded to a whole number (an exact half to the even one), at least one. The size is an exact fraction here, not a rounded decimal number. Add up the areas.
 4. `P` is the sum of power value times number. `q` in every cell with this power is power value times number of chiplets, divided by the number of cells with this power times the area of one cell (`W / 63 * H / 63`, in mm²). So each map holds its own `P`.
 
 Everything else is as in [rules 2 and 3](#rules-2-and-3-in-full).
@@ -174,7 +174,7 @@ Rule 5:
 | 10 | 6.44 | 5.39 | 0.919 | 15.10 | 5.99 | 8.35 |
 | Mean | 6.68 | 5.78 | 0.853 | 14.41 | 7.82 | 8.88 |
 
-Made with the code at `9af86dc6cc8a2e072c5755661bc2aa2b54614642`, where `heat_check/rules.py` is the frozen one, the data set at `104ea6090fc757f047f441cc0ca7bd20e7870075` and the benchmark's metric file at `ed7d3121c981c83316333741b32654c16d277dae` (20 seconds):
+Made with the code at `faaa0d7dbc0e95416b29f88912d86641e7970e82`, the data set at `104ea6090fc757f047f441cc0ca7bd20e7870075` and the benchmark's metric file at `ed7d3121c981c83316333741b32654c16d277dae` (20 seconds):
 
     python tools/one_map.py --data DATASETS --opentherm OPENTHERM
 
