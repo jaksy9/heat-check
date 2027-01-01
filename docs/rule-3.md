@@ -80,7 +80,7 @@ Made with the code at `18fa943ec916f287b91097baac47b9db4108075e`, the data set a
 Fitted on all ten, the new rule has `w` = 5.5 mm, `a` = 38.3 K mm²/W and `c` = 0.543. The frozen numbers are in [rules.md](rules.md).
 
 ## What this does not show
-- **On known packages the networks are far better.** The best one misses S4 `test` by 0.585 K ([results](https://github.com/Day333/OpenTherm/blob/ed7d3121c981c83316333741b32654c16d277dae/docs/RESULTS.md)). Whether the rule is any good on unseen packages is not known.
+- **On known packages the networks are far better.** The best one misses S4 `test` by 0.585 K ([results](https://github.com/Day333/OpenTherm/blob/ed7d3121c981c83316333741b32654c16d277dae/docs/RESULTS.md)). On the unseen packages together the rule is better than every network, but not on Case 12 ([rule3.md](../results/rule3.md)).
 - **The new form is not the best everywhere.** Against the old constant it is better in every metric for every package. Against the formula as published it is worse in five places: peak error in Case 7 (1.95 K, as published 1.49) and Case 8 (1.60 and 1.04), Top-50 MAE in Case 3 (3.89 and 3.87), Case 7 (2.36 and 1.77) and Case 8 (1.93 and 1.07). Against the plain `R^(1/3)` it is worse in peak error and Top-50 MAE for Cases 1, 3, 7 and 8.
 - **The winner of many tries looks a little too good.** The forms were compared on the same `val` samples that the tables show.
 - **Much of what is left is pattern, not level.** Even with the best possible level for every single sample, which no rule can know, and `a` and `w` fitted for that, the blurred power map misses by 2.70 K.

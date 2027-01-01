@@ -33,6 +33,10 @@ Energy balance: every cell gets ambient temperature plus total power times conve
 Rule 2 adds the power map blurred by a heat-spreading kernel (two fitted numbers). Rule 3 adds how much the spreading resistance of the heatsink grows with `R_conv`: built from a published formula, with one fitted factor (three in total, [how it was chosen](docs/rule-3.md)).
 **Done when:** both are fitted on the known packages only, frozen in `docs/rules.md`, and then scored once like rule 1.
 
+### 7. Score rules 2 and 3 with one map (now, before the write-up)
+Decided by jaksy9 on 1 January 2027. Rules 2 and 3 see many power maps of a package, a network one. Rules 4 and 5 are the same rules with the map of the sample alone. Nothing is fitted again.
+**Done when:** the way to read one map is chosen on the known packages, both rules are frozen in `docs/rules.md`, and then scored once like rules 2 and 3.
+
 ### 5. Write-up
 **Done when:** one page in `docs/` says what was found, with the table, and what it does not show: the truth in the benchmark is itself a simplified simulator, so a physics rule has home advantage.
 
@@ -44,4 +48,3 @@ Not decided. Add one line each.
 - Offer the scores to the maintainers of the benchmark. Only jaksy9 decides this.
 - A rule with a fourth fitted number: a second factor in the rest of rule 3 brings 3.13 K in place of 3.63 K on known packages left out of the fit, but is worse for the two smallest ([rule-3.md](docs/rule-3.md)). README.md promises at most three. Only jaksy9 decides this.
 - `requirements.txt` does not name `huggingface_hub`, which the scoring program needs (`heat_check/score.py`). Without it the program stops before it opens any data.
-- Score rules 2 and 3 on the unseen packages with total power and densities from the sample's own map alone, as a network has to work. That would be a new rule with a new number. Only jaksy9 decides this.

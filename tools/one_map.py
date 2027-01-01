@@ -1,18 +1,24 @@
-"""What the rules reach if they see one power map of a package, not many. Prints the tables of docs/one-map.md.
+"""How rules 4 and 5 read the one power map of a sample: every way that was tried. Prints the tables of docs/one-map.md.
 
     python tools/one_map.py --data DATASETS --opentherm OPENTHERM
 
-DATASETS   folder with level4_steady. Its power maps of train and all of test are read. Of the unseen packages (S5) nothing is opened
+DATASETS   folder with level4_steady. Its power maps of train and all of val are read, not test. Of the unseen packages (S5)
+           nothing is opened
 OPENTHERM  a clone of the benchmark at the commit in heat_check/__init__.py, for its metric file
 
-The rules are the frozen ones and are scored on S4 test with total power and power densities from
-- many maps: the 1,080 of train, as docs/rules.md says
-- own map, by areas: the sample's own map alone, read in the same way. Chiplets of equal power that touch count as one
-- own map, by size: the same map, but the number of chiplets of a power is its covered cells over its smallest area
-  there, rounded. This can also be too high, because a chiplet covers now more and now fewer cells
+Rules 2 and 3 are scored on S4 val with total power and power densities from
+- many maps: the 1,080 of train, as docs/rules.md says for rules 2 and 3
+- one map, by areas: the sample's own map. Every connected area of equal power is one chiplet
+- one map, by size: the chiplets of a power are counted as covered cells over the size of one chiplet. That size is
+  "smallest area": the smallest connected area of this power in the map
+  "smallest lines": the smallest product of the two lines through a cell (rules.runs)
+  "mean lines": the mean of these products up to 1.5 times the smallest one
+  It is rounded "in total" for all areas of a power together, or "for each area", at least one chiplet there.
+The last one, "mean lines, for each area", is rules.one_map.
 """
 import argparse
 import sys
+from fractions import Fraction
 from pathlib import Path
 
 import h5py
@@ -21,19 +27,25 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from heat_check import rules, score  # noqa: E402
 
-
-def by_size(q: np.ndarray, width: float, height: float) -> rules.Package:
-    """Total power and densities from one map: as many chiplets of a power as its smallest area fits into its covered cells."""
-    cell, count = width * height / 63 ** 2, {p: (round(sum(s) / min(s)), sum(s)) for p, s in rules.areas(q).items()}
-    return rules.Package(sum(p * n for p, (n, _) in count.items()), {p: p * n / (cells * cell) for p, (n, cells) in count.items()})
+WAYS = ["areas", *(f"{size}, {rounded}" for size in ("smallest area", "smallest lines", "mean lines") for rounded in ("in total", "for each area"))]
 
 
-def three_ways(maps: np.ndarray, x: np.ndarray, number: np.ndarray, packages: int) -> dict:
-    """The rules.Package of every sample of `x`: from the `maps` of its package, stored in turn, and twice from its own map."""
-    many = [rules.package(maps[n::packages], *rules.sides(x[number == n])) for n in range(packages)]
-    return {"many maps": [many[n] for n in number],
-            "own map, by areas": [rules.package(one[None, rules.POWER], *rules.sides(one[None])) for one in x],
-            "own map, by size": [by_size(one[rules.POWER], *rules.sides(one[None])) for one in x]}
+def read(q: np.ndarray, width: float, height: float) -> dict:
+    """{way: rules.Package} of one map."""
+    product, cell = rules.runs(q) * rules.runs(q.T).T, width * height / 63 ** 2
+    power, density = dict.fromkeys(WAYS, 0.0), {way: {} for way in WAYS}
+    for p, found in rules.areas(q).items():
+        lines = product[q == p]
+        kept = lines[lines <= 1.5 * lines.min()]
+        size = {"smallest area": min(found), "smallest lines": int(lines.min()), "mean lines": Fraction(int(kept.sum()), len(kept))}
+        for way in WAYS:
+            name, _, rounded = way.partition(", ")
+            n = (len(found) if way == "areas" else round(sum(found) / size[name]) if rounded == "in total"
+                 else sum(max(1, round(cells / size[name])) for cells in found))
+            n = max(1, n)
+            power[way] += p * n
+            density[way][p] = p * n / (sum(found) * cell)
+    return {way: rules.Package(power[way], density[way]) for way in WAYS}
 
 
 def main() -> None:
@@ -43,22 +55,35 @@ def main() -> None:
     args = ap.parse_args()
     metric, folder = score.benchmark_metric(args.opentherm), args.data / "level4_steady"
     with h5py.File(folder / "input.mat") as f:
-        maps, x = f["data"][:score.TRAIN, rules.POWER, 0], f["data"][score.TEST:, :, 0]
-    number = np.arange(score.TEST, score.TEST + len(x)) % score.CASES
-    truth, cases = score.temperatures(folder, score.TEST, x), np.array([f"Case{n + 1}" for n in number])
-    ways = three_ways(maps, x, number, score.CASES)
-    for name, of in list(ways.items())[1:]:
-        off = np.array([b.power / a.power - 1 for a, b in zip(ways["many maps"], of)])
-        print(f"{name}: total power too low in {(off < 0).sum():,} and too high in {(off > 0).sum():,} of {len(x):,} samples, on average {off.mean():+.1%}")
-    print()
-    rows = {f"{r}, {name}": score.scores(metric, score.predict(rule, x, of)[0], truth, cases)
-            for r, rule in score.RULES.items() for name, of in ways.items()}
-    print("| Rule | " + " | ".join(score.METRICS) + " |\n|---|" + "---:|" * len(score.METRICS))
-    for name, s in rows.items():
-        print(f"| {name} | " + " | ".join(f"{s['all'][key]:.3f}" for key in score.METRICS.values()) + " |")
-    print("\nMAE for each package\n\n| Rule | " + " | ".join(dict.fromkeys(cases.tolist())) + " |\n|---|" + "---:|" * score.CASES)
-    for name, s in rows.items():
-        print(f"| {name} | " + " | ".join(f"{s[c][score.METRICS['MAE']]:.2f}" for c in dict.fromkeys(cases.tolist())) + " |")
+        maps, x = f["data"][:score.TRAIN, rules.POWER, 0], f["data"][score.TRAIN:score.TEST, :, 0]
+    with h5py.File(folder / "output.mat") as f:
+        truth = f["data"][score.TRAIN:score.TEST]
+    number = np.arange(score.TRAIN, score.TEST) % score.CASES
+    cases = np.array([f"Case{n + 1}" for n in number])
+    many = [rules.package(maps[n::score.CASES], *rules.sides(x[number == n])) for n in range(score.CASES)]
+    own = [read(one[rules.POWER], *rules.sides(one[None])) for one in x]
+    ways = {"many maps": [many[n] for n in number], **{way: [one[way] for one in own] for way in WAYS}}
+
+    off = np.array([b.power / a.power - 1 for a, b in zip(ways["many maps"], ways[WAYS[-1]])])
+    print("| The last way | " + " | ".join(dict.fromkeys(cases.tolist())) + " |\n|---|" + "---:|" * score.CASES)
+    for title, wrong in (("too little power", off < 0), ("too much", off > 0)):
+        print(f"| {title} | " + " | ".join(f"{wrong[number == n].mean():.0%}" for n in range(score.CASES)) + " |")
+    print("\n| One map, read by | too little power | too much | mean difference |\n|---|---:|---:|---:|")
+    for way in WAYS:
+        off = np.array([b.power / a.power - 1 for a, b in zip(ways["many maps"], ways[way])])
+        print(f"| {way} | {(off < 0).mean():.0%} | {(off > 0).mean():.0%} | {off.mean():+.1%} |")
+    for name, rule, one in (("Rule 2", rules.rule_2, "Rule 4"), ("Rule 3", rules.rule_3, "Rule 5")):
+        rows = {way: score.scores(metric, score.predict(rule, x, of)[0], truth, cases) for way, of in ways.items()}
+        print(f"\n{name}, all samples\n\n| Read by | " + " | ".join(score.METRICS) + " |\n|---|" + "---:|" * len(score.METRICS))
+        for way, s in rows.items():
+            print(f"| {way} | " + " | ".join(f"{s['all'][key]:.{3 if key == 'r2' else 2}f}" for key in score.METRICS.values()) + " |")
+        print(f"\n{name}, MAE for each package\n\n| Read by | " + " | ".join(dict.fromkeys(cases.tolist())) + " |\n|---|" + "---:|" * score.CASES)
+        for way, s in rows.items():
+            print(f"| {way} | " + " | ".join(f"{s[c][score.METRICS['MAE']]:.2f}" for c in dict.fromkeys(cases.tolist())) + " |")
+        each = [[rows[WAYS[-1]][f"Case{n + 1}"][key] for key in score.METRICS.values()] for n in range(score.CASES)]
+        print(f"\n{one}, each package\n\n| Case | " + " | ".join(score.METRICS) + " |\n|---|" + "---:|" * len(score.METRICS))
+        for title, values in [*enumerate(each, 1), ("Mean", np.mean(each, axis=0))]:
+            print(f"| {title} | " + " | ".join(f"{v:.{3 if m == 'R2' else 2}f}" for m, v in zip(score.METRICS, values)) + " |")
 
 
 if __name__ == "__main__":

@@ -1,5 +1,6 @@
 """The rules and the way to the total power, on small made-up packages. No benchmark data is needed."""
 import sys
+from fractions import Fraction
 from pathlib import Path
 
 import numpy as np
@@ -210,10 +211,89 @@ def test_fit_finds_the_numbers_it_was_made_with():
         assert plain.best(None, [0, 1]) == pytest.approx({"a": 30, "w": w}, rel=1e-3)
 
 
-def test_one_map_alone_misses_a_chiplet_that_touches():
-    first, second = package([APART, TOUCHING]), package([ALL_TOUCH], width=40.0)
-    x = np.stack([first[0], second[0], first[1], second[1]])          # two packages in turn, as in S4
-    many, own, size = one_map.three_ways(x[:, rules.POWER], x, np.array([0, 1, 0, 1]), 2).values()
-    assert [of.power for of in many] == [150, 110, 150, 110] and [of.power for of in own] == [150, 110, 130, 110]
-    assert [of.power for of in size] == [150, 110, 150, 110]            # three times 25 cells touch in ALL_TOUCH, so that stays one
-    assert own[1] == many[1] and many[1].density[90] == pytest.approx(many[0].density[90] * 60 / 40)
+def test_runs_count_the_unbroken_line_through_every_cell():
+    q = np.array([[5, 5, 0, 5], [7, 5, 5, 5], [0, 0, 7, 7]], float)
+    assert rules.runs(q).tolist() == [[2, 2, 1, 1], [1, 3, 3, 3], [2, 2, 2, 2]]
+    assert rules.runs(q.T).T.tolist() == [[1, 2, 1, 2], [1, 2, 1, 2], [1, 1, 1, 1]]
+
+
+@pytest.mark.parametrize("places, power", [
+    (APART, 150), (TOUCHING, 150),                      # the third chiplet of 20 W stands alone and shows the size
+    ([(20, 0, 0, 5), (20, 2, 5, 5)], 40),               # shifted: lines outside the common part cross one chiplet only
+    ([(20, 0, 0, 5), (20, 0, 5, 5)], 20),               # in line: nothing in the map shows that these are two
+    ([(20, 0, 0, 5), (20, 10, 0, 6), (20, 20, 0, 5)], 60),   # a cell more or less does not change the count
+])
+def test_one_map_shows_what_can_be_seen_in_it(places, power):
+    x = package([places])
+    width, height = rules.sides(x)
+    of = rules.one_map(x[0, rules.POWER], width, height)
+    assert of.power == power
+    q = rules.densities(x[:1, rules.POWER], of.density)
+    assert q.sum() * width * height / 63 ** 2 == pytest.approx(power)
+    assert one_map.read(x[0, rules.POWER], width, height)[one_map.WAYS[-1]] == of     # the last way of the comparison is the rule's
+
+
+def test_rules_4_and_5_are_rules_2_and_3_with_the_own_map():
+    x = package([APART, TOUCHING, [(90, 30, 30, 10)]])
+    x[2, rules.GRID_X] /= 2                             # of another package
+    for mine, rule in ((rules.rule_4, rules.rule_2), (rules.rule_5, rules.rule_3)):
+        t = mine(x)
+        for i, power in enumerate((150, 150, 90)):
+            of = rules.one_map(x[i, rules.POWER], *rules.sides(x[i:i + 1]))
+            assert of.power == power and (t[i] == rule(x[i:i + 1], of)[0]).all()
+        assert (mine(x[2:]) == t[2:]).all()             # the other samples do not matter
+
+
+def by_the_words(q):
+    """Total power of one map, written from the words in docs/rules.md, slowly and in exact fractions."""
+    cells = {(i, j): float(q[i, j]) for i, j in zip(*np.nonzero(q))}
+
+    def line(i, j, di, dj):
+        n = 0
+        while cells.get((i + n * di, j + n * dj)) == cells[i, j]:
+            n += 1
+        return n
+
+    total = 0
+    for power in sorted(set(cells.values())):
+        mine = {at for at, p in cells.items() if p == power}
+        products = [(line(i, j, 1, 0) + line(i, j, -1, 0) - 1) * (line(i, j, 0, 1) + line(i, j, 0, -1) - 1) for i, j in mine]
+        kept = [p for p in products if 2 * p <= 3 * min(products)]
+        size = Fraction(sum(kept), len(kept))
+        while mine:
+            area, todo = 0, [mine.pop()]
+            while todo:
+                i, j = todo.pop()
+                area += 1
+                for near in ((i + 1, j), (i - 1, j), (i, j + 1), (i, j - 1)):
+                    if near in mine:
+                        mine.remove(near)
+                        todo.append(near)
+            total += power * max(1, round(area / size))
+    return total
+
+
+def test_reading_one_map_follows_the_words():
+    rng = np.random.default_rng(1)
+    for _ in range(60):
+        q = np.zeros((64, 64), np.float32)
+        for power, small, large, many in ((3, 1, 3, 30), (12, 3, 6, 12), (40, 8, 10, 6)):   # sides in cells, a chiplet covers now more and now fewer
+            for _ in range(many):
+                a, b = rng.integers(0, 54, 2) // small * small      # on a coarse grid, so that many touch
+                h, w = rng.integers(small, large, 2)
+                if not q[a:a + h, b:b + w].any():
+                    q[a:a + h, b:b + w] = power
+        assert rules.one_map(q, 40.0, 30.0).power == by_the_words(q)
+
+
+@pytest.mark.parametrize("areas, chiplets", [
+    ([(1, 2), (1, 3), (1, 3), (1, 3), (2, 2)], 5),      # 3 is exactly 1.5 times 2 and belongs to the mean: 31 / 11 cells, so 2 x 2 is one chiplet
+    ([(1, 2), (1, 5)], 3),                              # 5 cells of size 2 are 2.5 chiplets, rounded to the even 2
+    ([(1, 2)] * 9 + [(1, 3)] * 8 + [(3, 3)], 21),       # 9 cells of size 18 / 7 are 3.5 chiplets, as a float a little less: the even 4
+])
+def test_the_edges_of_reading_one_map(areas, chiplets):
+    q = np.zeros((64, 64), np.float32)
+    for n, (h, w) in enumerate(areas):
+        row, col = 4 * (n % 15), 8 * (n // 15)
+        q[row:row + h, col:col + w] = 7
+    assert rules.one_map(q, 40.0, 30.0).power == by_the_words(q) == 7 * chiplets

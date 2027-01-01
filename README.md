@@ -23,7 +23,7 @@ There rule 1 loses to four of the eight networks in the mean error, to five for 
 
 **On the known packages** the networks win. All eight beat rules 1 and 2 in every metric, and seven of the eight beat rule 3. The known packages have more power (829 W on average, the unseen ones 524 W), so the two columns of the table cannot be compared in kelvin.
 
-**The comparison is not even.** A rule gets the total power and the chiplet areas of a package from many of its power maps; a network sees only one map at a time. With one map, rule 3 gets 7.5 to 10.6 K on the known packages in place of 3.45 K, depending on how the map is read. Whether rules 2 and 3 would still beat the best network on the unseen packages with one map is open ([details](docs/one-map.md)). And the truth is a simulator built on the same physics ([more](#what-a-result-will-not-show)).
+**The comparison is not even.** A rule gets the total power and the chiplet areas of a package from many of its power maps; a network sees only one map at a time. With one map, rule 3 gets 5.8 K on known packages in place of 3.4 K (S4 `val`), with the best of seven ways to read the map. Whether rules 2 and 3 would still beat the best network on the unseen packages with one map is open ([details](docs/one-map.md)). And the truth is a simulator built on the same physics ([more](#what-a-result-will-not-show)).
 
 Every metric, package and network: [rule 1](results/rule1.md), [rule 2](results/rule2.md), [rule 3](results/rule3.md). Three more that the benchmark's metric file returns are in the `.json` files beside them.
 

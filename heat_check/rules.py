@@ -2,6 +2,7 @@
 
 `x` is a block of samples as the benchmark stores them, without the empty axis: (samples, channels, 64, 64).
 """
+from fractions import Fraction
 from typing import NamedTuple
 
 import numpy as np
@@ -222,3 +223,43 @@ def rule_3(x: np.ndarray, of: Package, a: float = RULE_3["a"], w: float = RULE_3
 def rule_2(x: np.ndarray, of: Package, a: float = RULE_2["a"], w: float = RULE_2["w"]) -> np.ndarray:
     """Energy balance and the blurred power map: rule 3 without heatsink spreading, with an `a` and a `w` of its own."""
     return rule_3(x, of, a, w, 0.0)
+
+
+# Rules 4 and 5: rules 2 and 3 with total power and power densities from the one map of the sample, as a network sees it.
+
+def runs(q: np.ndarray) -> np.ndarray:
+    """For every cell of a map: how many cells in one unbroken line along the second axis have the same power."""
+    new = np.ones(q.shape, bool)
+    new[:, 1:] = q[:, 1:] != q[:, :-1]
+    line = np.cumsum(new) - 1
+    return np.bincount(line)[line].reshape(q.shape)
+
+
+def one_map(q: np.ndarray, width: float, height: float) -> Package:
+    """Total power and power densities of a package from a single power map. Sides in mm. How it was chosen: docs/one-map.md.
+
+    Chiplets of equal power are taken for equally large rectangles. The two lines through a cell, multiplied, are the size
+    of its chiplet, unless a line runs on into a chiplet of the same power that touches. Then the product is larger. So the size is
+    the mean of the products up to 1.5 times the smallest one. An area of equal power holds as many chiplets as that size
+    fits into it, rounded, at least one.
+    """
+    product, cell = runs(q) * runs(q.T).T, width * height / 63 ** 2
+    power, density = 0.0, {}
+    for p, found in areas(q).items():
+        sizes = product[q == p]
+        kept = sizes[sizes <= 1.5 * sizes.min()]
+        size = Fraction(int(kept.sum()), len(kept))   # exact: as a float, 9 cells of size 18 / 7 are less than three and a half
+        n = sum(max(1, round(cells / size)) for cells in found)
+        power += p * n
+        density[p] = p * n / (sum(found) * cell)
+    return Package(power, density)
+
+
+def rule_4(x: np.ndarray) -> np.ndarray:
+    """Rule 2, every sample with what its own power map shows."""
+    return np.concatenate([rule_2(one[None], one_map(one[POWER], *sides(one[None]))) for one in x])
+
+
+def rule_5(x: np.ndarray) -> np.ndarray:
+    """Rule 3, every sample with what its own power map shows."""
+    return np.concatenate([rule_3(one[None], one_map(one[POWER], *sides(one[None]))) for one in x])
