@@ -25,7 +25,7 @@ There rule 1 loses to four of the eight networks in the mean error, to five for 
 
 **On the known packages** the networks win. All eight beat rules 1, 2, 4 and 5 in every metric, and seven of the eight beat rule 3. The known packages have more power (829 W on average, the unseen ones 524 W), so the two columns of the table cannot be compared in kelvin.
 
-**One map or many.** Rules 1 to 3 get the total power and the chiplet areas of a package from many of its power maps; a network sees only one map at a time. Rules 4 and 5 see one map too. On the unseen packages that costs them next to nothing: read [as they do](docs/one-map.md), one map shows the same total power as all maps together in every sample of four packages and in 94 % of Case 14. On the known packages it often does not, because chiplets of equal power touch there or cover only a few cells, and the rules lose 1.5 and 2.1 K. So the lead does not come from the many maps, but it holds for packages whose maps can be read.
+**One map or many.** Rules 1 to 3 get the total power and the chiplet areas of a package from many of its power maps; a network sees only one map at a time. Rules 4 and 5 see one map too. On the unseen packages that costs them next to nothing: read [as they do](docs/one-map.md), one map shows the same total power as all maps together in every sample of four packages and in 94 % of Case 14. On the known packages it does not in 35 % of the samples (S4 `test`), because chiplets of equal power touch there or cover only a few cells, and the rules lose 1.5 and 2.1 K. So the lead does not come from the many maps, but it holds for packages whose maps can be read.
 
 **What stays uneven.** The truth is a simulator built on the same physics ([more](#what-a-result-will-not-show)). And rules 4 and 5 were frozen when the scores of rules 1 to 3 on the unseen packages were known; only the way to read one map is new in them, chosen on known packages.
 
@@ -40,7 +40,7 @@ The plan and its tasks are in [ROADMAP.md](ROADMAP.md).
 - Every result names the version of the code and of the data.
 
 ## What a result will not show
-The truth in the benchmark is itself a simplified simulator. A rule built on the same physics has home advantage. A good score can mean that the networks have not learned the physics of the benchmark. It does not mean that the rule is right for real chips.
+The truth in the benchmark is itself a simplified simulator. A rule built on the same physics has home advantage. A good score can mean that the networks have not learned the physics of the benchmark, or that the maps they learned from often do not show the total power. It does not mean that the rule is right for real chips.
 
 ## Use
 ```
