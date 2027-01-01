@@ -35,7 +35,7 @@ import numpy as np  # noqa: E402
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parent.parent)]
 from check_data import read_case  # noqa: E402
 from heat_check import hotspot, layout, score  # noqa: E402
-from heat_check.placing import Placing, place, placed  # noqa: E402
+from heat_check.placing import Placing, place  # noqa: E402
 
 SEARCH, CONFIRM = range(20), range(5000, 5100)
 PAPER = hotspot.Settings()
@@ -117,8 +117,8 @@ def real(args: argparse.Namespace, program: Path, kind: str, number: int) -> tup
     """The real program for one sample: `moved`, `from the map`, `second path`, or `all layers` (the largest difference to the equations)."""
     (settings, given), *_ = load(args, CHOSEN, number)[0]
     if kind == "from the map":
-        chiplets = layout.rows(given["layouts"], {p: layout.likeliest(a, given["counts"][p]) for p, a in given["layouts"].items()})
-        at = placed(chiplets)
+        chiplets = layout.rows(given["layouts"], layout.choose(given["layouts"], given["counts"]))
+        at = layout.middle(chiplets)
     else:
         kept = move(args, number)
         chiplets, at = kept["chiplets"], kept["at"]

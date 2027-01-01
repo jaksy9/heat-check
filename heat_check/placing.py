@@ -15,16 +15,12 @@ TERMS = 4           # of the guess what a jump does
 EXACT = 8           # jumps that are solved in full, the best guesses first
 
 
-def placed(chiplets: np.ndarray) -> np.ndarray:
-    return np.array(layout.middle(chiplets))
-
-
 class Placing:
     def __init__(self, settings: hotspot.Settings, sample: dict, truth: np.ndarray, start: tuple | None = None):
         """`sample`: size, counts (chiplets of each power), layouts (from layout.layouts), filler, r_conv, ambient. `truth`: the label.
         `start`: a layout and positions to begin with, else the likeliest layout with every chiplet in the middle of its gap."""
         self.settings, self.given, self.truth = settings, sample, truth
-        self.choice = {p: layout.likeliest(areas, sample["counts"][p]) for p, areas in sample["layouts"].items()}
+        self.choice = layout.choose(sample["layouts"], sample["counts"])
         self.solved = 0
         self.take(*self.solve(*(start or [layout.rows(sample["layouts"], self.choice)])))
         self.before = self.mean_error()
@@ -34,7 +30,7 @@ class Placing:
         return hotspot.Sample(g["size"], chiplets[:, POWER], chiplets[:, [WIDTH, HEIGHT]].T, g["filler"], g["r_conv"], g["ambient"])
 
     def solve(self, chiplets: np.ndarray, at: np.ndarray | None = None) -> tuple:
-        at = placed(chiplets) if at is None else at
+        at = layout.middle(chiplets) if at is None else at
         self.solved += 1
         return (chiplets, at, *hotspot.solve(self.settings, self.sample(chiplets), at))
 
@@ -43,8 +39,6 @@ class Placing:
         self.low, self.high = chiplets[:, [X0, Y0]].T.ravel(), chiplets[:, [X1, Y1]].T.ravel()
         self.state = (chiplets, at, t, factors)
         self.error = self.squared(t)
-        cell = np.array(self.given["size"]) / layout.N
-        self.pattern = hotspot.cut(self.given["size"], chiplets[:, [WIDTH, HEIGHT]].T, at, self.settings.frame, tuple(hotspot.LOCK * cell))
         self.here = self.balance(chiplets, at)
         self.k_here = self.k
 
@@ -59,7 +53,7 @@ class Placing:
 
     def balance(self, chiplets: np.ndarray, at: np.ndarray) -> np.ndarray:
         """Heat that reaches every cell at the present temperatures, if the chiplets lay like this. Zero in a steady state."""
-        self.k, power = hotspot.cells(self.settings, self.sample(chiplets), at, pattern=self.pattern if chiplets is self.now else None)
+        self.k, power = hotspot.cells(self.settings, self.sample(chiplets), at)
         heat = hotspot.flow(self.settings, self.given["size"], self.k, self.t)
         heat[hotspot.CHIPS] += power
         return heat.ravel()
@@ -107,58 +101,17 @@ class Placing:
         step = np.where(z + 0.002 <= self.high, 0.002, -0.002)
         return self.changes([(self.now, self.moved(k, z[k] + step[k])) for k in range(len(z))]) / step
 
-    def neighbours(self) -> tuple:
-        """Chiplets that may not pass each other: (first, second, distance now). The second lies above or to the right of the first."""
-        count = len(self.now)
-        side, low, high = self.now[:, [WIDTH, HEIGHT]].T, self.low.reshape(2, -1), self.high.reshape(2, -1)
-        apart = self.at[:, None] - (self.at + side)[:, :, None]                 # (axis, first, second)
-        possible = high[:, None] - (low + side)[:, :, None] >= 0
-        ways = np.where(possible, apart, -np.inf)
-        ways = np.concatenate([ways, ways.transpose(0, 2, 1)])                  # four ways for two chiplets to lie side by side
-        best, (a, b) = ways.argmax(0), np.triu_indices(count, 1)
-        way = best[a, b]
-        keep = ways[way, a, b] < 1
-        a, b, way = a[keep], b[keep], way[keep]
-        first, second = np.where(way < 2, a, b) + way % 2 * count, np.where(way < 2, b, a) + way % 2 * count
-        return first, second, ways[way, a, b]
-
-    def step(self, square: np.ndarray, pull: np.ndarray, near: tuple) -> np.ndarray:
-        """The least-squares move that keeps every chiplet in its gap and lets none overlap: m with the smallest m S m / 2 - p m and G m >= h.
-
-        Solved as "least distance programming" (Lawson and Hanson, Solving Least Squares Problems, chapter 23).
-        """
-        from scipy.linalg import solve_triangular
-        from scipy.optimize import nnls
-        z = self.at.ravel()
-        free = np.nonzero(self.high - self.low > 1e-9)[0]
-        one = np.eye(len(z))[:, free]
-        box, room = np.concatenate([one[free], -one[free]]), np.concatenate([(self.low - z)[free], (z - self.high)[free]])
-        first, second, distance = near
-        root = np.linalg.cholesky(square[np.ix_(free, free)])
-        best = solve_triangular(root, pull[free], lower=True)
-        move = np.zeros(len(z))
-        for g, h in ((np.concatenate([box, one[second] - one[first]]), np.concatenate([room, -distance])), (box, room)):
-            g = solve_triangular(root, g.T, lower=True).T
-            least = h - g @ best
-            size = np.abs(least).max()
-            x, left = nnls(np.concatenate([g.T, least[None] / size]), np.eye(len(free) + 1)[-1], maxiter=50 * len(z))
-            if left > 1e-7:                                         # else these conditions contradict each other: without the neighbours
-                r = np.concatenate([g.T, least[None] / size]) @ x
-                move[free] = solve_triangular(root.T, best - r[:-1] / (r[-1] - 1) * size, lower=False)
-                break
-        return np.clip(z + move, self.low, self.high).reshape(2, -1)
-
     def descend(self, rounds: int) -> None:
         """Gauss-Newton inside the gaps."""
         damping = 1e-4
         for _ in range(rounds):
-            j, old, near = self.slopes(), self.error, self.neighbours()
+            j, old = self.slopes(), self.error
             square, pull = j.T @ j, j.T @ self.missing()
-            overlap = near[2].min(initial=0) < -1e-4                            # first of all, out of an overlap
+            overlap = layout.overlap(self.now, self.at) > 1e-4                  # first of all, out of an overlap
             for _ in range(3):
                 m = square.copy()
                 m[np.diag_indices(len(pull))] = m.diagonal() * (1 + damping) + 1e-12
-                new = self.solve(self.now, self.step(m, pull, near))
+                new = self.solve(self.now, layout.bounded(m, pull, self.now, self.at))
                 if overlap or self.squared(new[2]) < old:
                     self.take(*new)
                     damping = max(damping / 10, 1e-7)
@@ -180,14 +133,14 @@ class Placing:
         return [(a + min(1e-3, (b - a) / 4), b - min(1e-3, (b - a) / 4)) for a, b in zip(cuts, cuts[1:]) if b - a > 1e-3]
 
     def swap(self, choice: dict, now: np.ndarray | None = None) -> tuple:
-        """Another choice of layouts. A chiplet whose gaps do not change stays where it is."""
-        new = layout.rows(self.given["layouts"], choice)
-        at = placed(new)
+        """Another choice of layouts. A chiplet whose gaps do not change stays where it is, the others go to the middle, and then all make room."""
+        new, old = layout.rows(self.given["layouts"], choice), self.at if now is None else now
+        at, weight = (new[:, [X0, Y0]] + new[:, [X1, Y1]]).T / 2, np.ones(len(new))
         for row, chiplet in enumerate(new):
             same = np.nonzero(np.abs(self.now - chiplet).max(1) < 1e-9)[0]
             if len(same):
-                at[:, row] = (self.at if now is None else now)[:, same[0]]
-        return new, at
+                at[:, row], weight[row] = old[:, same[0]], 100
+        return new, layout.spread(new, at, weight)
 
     def worst(self) -> list:
         """The chiplets with the largest error on and around them."""
@@ -266,7 +219,7 @@ class Placing:
         for k, v in places.items():
             at.reshape(-1)[k] = v
         if not areas:
-            return self.choice, self.solve(self.now, at)
+            return self.choice, self.solve(self.now, layout.spread(self.now, at))
         choice = {p: [areas.get((p, k), c) for k, c in enumerate(chosen)] for p, chosen in self.choice.items()}
         return choice, self.solve(*self.swap(choice, at))
 

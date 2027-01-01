@@ -176,17 +176,96 @@ def others(layouts: dict, choice: dict) -> list:
     return out
 
 
-def middle(layout: np.ndarray) -> tuple:
-    """Every chiplet in the middle of its gap. Where two overlap they are pushed apart, as far as their gaps allow. Left and lower edges in mm."""
-    low, high, side = layout[:, [X0, Y0]].T, layout[:, [X1, Y1]].T, layout[:, [WIDTH, HEIGHT]].T
-    at = (low + high) / 2
-    for _ in range(300):
-        over = np.minimum((at + side)[:, :, None], (at + side)[:, None]) - np.maximum(at[:, :, None], at[:, None])
-        a, b = np.nonzero(np.triu(over.min(0) > 1e-5, 1))
-        if not len(a):
+def separations(chiplets: np.ndarray, at: np.ndarray) -> np.ndarray:
+    """How far apart each pair a < b is, in mm, negative if it is not: (way, pair). Ways: b to the right of a, b above a, a to the right of b, a above b. Minus infinity if the gaps rule a way out."""
+    a, b = np.triu_indices(len(chiplets), 1)
+    side, low, high = chiplets[:, [WIDTH, HEIGHT]].T, chiplets[:, [X0, Y0]].T, chiplets[:, [X1, Y1]].T
+    found = np.concatenate([at[:, v] - at[:, u] - side[:, u] for u, v in ((a, b), (b, a))])
+    possible = np.concatenate([high[:, v] - low[:, u] - side[:, u] for u, v in ((a, b), (b, a))])
+    return np.where(possible > -SMALL, found, -np.inf)
+
+
+def overlap(chiplets: np.ndarray, at: np.ndarray) -> float:
+    """How far the two chiplets that overlap most lie in each other, in mm."""
+    return max(0.0, -float(separations(chiplets, at).max(0).min(initial=0)))
+
+
+def least_squares(square: np.ndarray, pull: np.ndarray, conditions: np.ndarray, least: np.ndarray) -> np.ndarray | None:
+    """The m with the smallest m S m / 2 - p m and G m >= h. None if there is none.
+
+    Solved as "least distance programming" (Lawson and Hanson, Solving Least Squares Problems, chapter 23).
+    """
+    from scipy.linalg import solve_triangular
+    from scipy.optimize import nnls
+    root = np.linalg.cholesky(square)
+    best = solve_triangular(root, pull, lower=True)
+    g = solve_triangular(root, conditions.T, lower=True).T
+    h = least - g @ best
+    size = max(np.abs(h).max(), 1e-12)
+    rows = np.concatenate([g.T, h[None] / size])
+    x, left = nnls(rows, np.eye(len(rows))[-1], maxiter=100 * len(rows))
+    if left < 1e-7:
+        return None
+    r = rows @ x
+    return solve_triangular(root.T, best - r[:-1] / (r[-1] - 1) * size, lower=False)
+
+
+def bounded(square: np.ndarray, pull: np.ndarray, chiplets: np.ndarray, at: np.ndarray) -> np.ndarray:
+    """New places after the move m with the smallest m S m / 2 - p m that keeps every chiplet in its gap and lets none overlap. S and p number x of all chiplets, then y.
+
+    Two chiplets get a condition only when they overlap, in the direction where they do so least. If the conditions
+    contradict each other, chiplets may overlap.
+    """
+    count, z = len(chiplets), at.ravel()
+    low, high = chiplets[:, [X0, Y0]].T.ravel(), chiplets[:, [X1, Y1]].T.ravel()
+    side, free = chiplets[:, [WIDTH, HEIGHT]].T.ravel(), np.nonzero(high - low > 1e-9)[0]
+    if not len(free):
+        return low.reshape(2, -1)
+    one = np.eye(len(z))[:, free]
+    conditions, least = np.concatenate([one[free], -one[free]]), np.concatenate([(low - z)[free], (z - high)[free]])
+    a, b = np.triu_indices(count, 1)
+    has, new = np.zeros(len(a), bool), None
+    for _ in range(20):
+        move = least_squares(square[np.ix_(free, free)], pull[free], conditions, least)
+        if move is None:
             break
-        for i, j in zip(a, b):
-            k = int(over[1, i, j] < over[0, i, j])
-            push = over[k, i, j] / 2 * (1 if at[k, i] < at[k, j] else -1)
-            at[k, i], at[k, j] = np.clip(at[k, i] - push, low[k, i], high[k, i]), np.clip(at[k, j] + push, low[k, j], high[k, j])
-    return at[0], at[1]
+        new = low.copy()
+        new[free] = np.clip(z[free] + move, low[free], high[free])
+        apart = separations(chiplets, new.reshape(2, -1))
+        over = np.nonzero((apart.max(0) < -1e-6) & np.isfinite(apart.max(0)) & ~has)[0]
+        if not len(over):
+            break
+        has[over] = True
+        way = apart[:, over].argmax(0)
+        first, second = np.where(way < 2, a[over], b[over]) + way % 2 * count, np.where(way < 2, b[over], a[over]) + way % 2 * count
+        conditions = np.concatenate([conditions, one[second] - one[first]])
+        least = np.concatenate([least, z[first] + side[first] - z[second]])
+    return new.reshape(2, -1)
+
+
+def spread(chiplets: np.ndarray, at: np.ndarray, weight: np.ndarray | None = None) -> np.ndarray:
+    """The places nearest to `at` where no chiplets overlap and all stay in their gaps. `weight`: how hard each chiplet is to move."""
+    hold = np.tile(np.ones(len(chiplets)) if weight is None else weight, 2)
+    return bounded(np.diag(hold), np.zeros(len(hold)), chiplets, at)
+
+
+def choose(layouts: dict, counts: dict) -> dict:
+    """The likeliest layout of each power where together no chiplets have to overlap, one change after the other."""
+    choice = {p: likeliest(areas, counts[p]) for p, areas in layouts.items()}
+
+    def wrong(c: dict) -> float:
+        chiplets = rows(layouts, c)
+        return overlap(chiplets, middle(chiplets))
+
+    now = wrong(choice)
+    while now > 1e-3:
+        best = min(((round(wrong(c), 3), -room(rows(layouts, c)[:, 1:]), c) for c in others(layouts, choice)), key=lambda t: t[:2], default=(now,))
+        if best[0] > now - 1e-3:
+            break
+        now, choice = best[0], best[2]
+    return choice
+
+
+def middle(chiplets: np.ndarray) -> np.ndarray:
+    """Every chiplet in the middle of its gap, or as near to it as the others allow. Left and lower edges in mm, (2, chiplets)."""
+    return spread(chiplets, (chiplets[:, [X0, Y0]] + chiplets[:, [X1, Y1]]).T / 2)

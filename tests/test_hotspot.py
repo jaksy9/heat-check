@@ -1,8 +1,14 @@
 import shutil
 import subprocess
+import sys
+from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
+import find_settings  # noqa: E402
 
 from heat_check import hotspot, layout
 from heat_check.hotspot import Sample, Settings
@@ -30,7 +36,7 @@ def sample(chiplets=CHIPLETS) -> Sample:
 
 def test_layout_holds_the_true_places():
     found = layout.layouts(power_map(), SIZE, CHIPLETS, 0.05)
-    rows = layout.rows(found, {p: layout.likeliest(found[p], n) for p, n in ((20.0, 2), (50.0, 1))})
+    rows = layout.rows(found, layout.choose(found, {20.0: 2, 50.0: 1}))
     true = {50.0: [(3.3, 5.2)], 20.0: [(15.1, 17.3), (27.4, 4.1)]}
     for row in rows:
         assert any(row[3] <= x <= row[4] and row[5] <= y <= row[6] for x, y in true[row[0]])
@@ -101,9 +107,58 @@ def test_files_for_the_program(tmp_path):
     assert (tmp_path / "layers.lcf").read_text().split()[3:6] == ["1.0e6", repr(3.33), repr(200e-6)]
 
 
-def test_without_frame_when_a_chiplet_is_on_the_edge():
-    assert MIXED.for_map(True).frame == 0 and MIXED.for_map(False).frame == 0.05
-    assert Settings(frame=0.05, frame_always=True).for_map(True).frame == 0.05
+def chips(*rows) -> np.ndarray:
+    """Layout rows of 5 W chiplets: side, side, gap in x, gap in y."""
+    return np.array([(5.0, *r) for r in rows])
+
+
+def test_steps_keep_chiplets_apart():
+    """Two chiplets that the fit pulls over each other end side by side, a third one is free."""
+    chiplets = chips((2, 2, 0, 9, 5, 5), (2, 2, 0, 9, 5, 5), (2, 2, 0, 9, 0, 1))
+    at = np.array([[1.0, 3.3, 1.0], [5.0, 5.0, 0.5]])
+    new = layout.bounded(np.eye(6), np.array([1.0, -1.0, 0.5, 0.0, 0.0, 9.0]), chiplets, at)
+    assert new.ravel().tolist() == pytest.approx([1.15, 3.15, 1.5, 5.0, 5.0, 1.0])
+
+
+def test_chiplets_make_room_or_say_that_they_cannot():
+    chiplets = chips((2, 2, 1, 3, 5, 5), (2, 2, 2, 4, 5, 5))
+    assert np.diff(layout.middle(chiplets)[0]) == pytest.approx(2.0)
+    jammed = chips((2, 2, 1, 2, 5, 5), (2, 2, 2, 2.5, 5, 5))
+    assert layout.overlap(jammed, layout.middle(jammed)) > 0.4
+    assert layout.overlap(chiplets, layout.middle(chiplets)) < 1e-5
+
+
+def test_choose_changes_a_layout_that_cannot_be():
+    """The likelier layout of the 5 W chiplet does not fit beside the other one."""
+    wide, tall = chips((3, 1, 0, 1, 0, 1)), chips((1, 3, 0, 0.5, 0, 0.5))
+    other = np.array([(7.0, 2, 2, 1.5, 1.6, 0, 0.1)])
+    layouts = {5.0: [{1: [wide, tall]}], 7.0: [{1: [other]}]}
+    assert layout.choose(layouts, {5.0: 1, 7.0: 1}) == {5.0: [(1, 1)], 7.0: [(1, 0)]}
+
+
+def test_frame_only_where_no_chiplet_reaches_into_it(monkeypatch):
+    frames = {}
+    for name, x in (("inside", 3.3), ("near", 0.1), ("edge", 0.0)):
+        at = AT.copy()
+        at[0, 0] = x
+        frames[name] = power_map(at=at)
+    monkeypatch.setattr(find_settings, "read_case", lambda *_: {"size": list(SIZE), "chiplets": CHIPLETS})
+
+    class File(dict):
+        def __init__(self, path, *_):
+            x = np.ones((1, 7, 1, 64, 64), np.float32)
+            x[0, 0, 0] = File.map
+            super().__init__(data=x if path.name == "input.mat" else x[:, :1, 0])
+
+        __enter__, __exit__ = lambda self: self, lambda *_: None
+
+    monkeypatch.setattr(find_settings.h5py, "File", File)
+    found = {}
+    for name, q in frames.items():
+        File.map = q
+        options, _ = find_settings.load(SimpleNamespace(data=Path("x"), atplace=Path("x")), find_settings.CHOSEN, 0)
+        found[name] = [s.frame for s, _ in options]
+    assert found == {"inside": [0.05], "near": [0.05, 0.0], "edge": [0.0]}
 
 
 def test_build_wants_the_right_commit(tmp_path):
