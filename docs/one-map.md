@@ -78,6 +78,31 @@ Made with the code at `faaa0d7dbc0e95416b29f88912d86641e7970e82`, the data set a
 
     python tools/one_map.py --data DATASETS --opentherm OPENTHERM
 
+## Fitted again with single maps
+Rules 4 and 5 use the numbers of rules 2 and 3, which were fitted with the total power from many maps. Here they are fitted on S4 `train` a second time, and every sample has only what its own map shows. Scored on all samples of S4 `val`, each with its own map, in K (R2 has no unit). "Many maps" are rules 4 and 5 as they are frozen:
+
+| Rule | Fitted with | Numbers | RMSE | MAE | R2 | MaxAE | Peak error | Top-50 MAE |
+|---|---|---|---:|---:|---:|---:|---:|---:|
+| 4 | many maps | `a` = 146, `w` = 16.6 | 10.24 | 9.12 | 0.767 | 18.41 | 12.87 | 13.31 |
+| 4 | single maps | `a` = 156.5, `w` = 16.4 | 10.26 | 9.19 | 0.773 | 18.42 | 11.53 | 11.82 |
+| 5 | many maps | `a` = 38.36, `w` = 5.5, `c` = 0.542 | 6.68 | 5.78 | 0.864 | 14.41 | 7.82 | 8.88 |
+| 5 | single maps | `a` = 42.91, `w` = 6, `c` = 0.5772 | 7.12 | 6.21 | 0.869 | 14.91 | 7.52 | 8.06 |
+
+Mean error (MAE) for each package:
+
+| Rule | Fitted with | Case1 | Case2 | Case3 | Case4 | Case5 | Case6 | Case7 | Case8 | Case9 | Case10 |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 4 | many maps | 12.50 | 3.30 | 7.89 | 19.34 | 11.97 | 7.52 | 3.58 | 2.70 | 13.76 | 8.62 |
+| 4 | single maps | 12.02 | 3.24 | 8.65 | 18.43 | 13.32 | 7.43 | 3.70 | 2.85 | 13.37 | 8.92 |
+| 5 | many maps | 11.01 | 1.88 | 3.50 | 12.71 | 7.28 | 4.19 | 2.51 | 1.98 | 7.31 | 5.39 |
+| 5 | single maps | 10.67 | 1.77 | 4.56 | 12.15 | 9.44 | 4.30 | 2.78 | 2.55 | 7.34 | 6.51 |
+
+So the many maps in the fit help in RMSE, mean error and at the worst cell: 0.43 K of the mean error for rule 5, 0.08 K for rule 4. Single maps are better in R2 and at the hottest cells: 0.30 K of the peak error for rule 5, 1.33 K for rule 4. These differences are from the unrounded values. These numbers are no new rule: nothing was scored with them on the unseen packages.
+
+Made with the code at `9578cdf470a91d3e3b8b47c4cc83136398bc5a10`, the data set and the metric file as above (30 seconds, S4 `test` is not read, nothing of the unseen packages is opened):
+
+    python tools/one_map.py --data DATASETS --opentherm OPENTHERM --fit
+
 ## On the unseen packages
 Scored once, after this way was frozen ([rule 4](../results/rule4.md), [rule 5](../results/rule5.md)): one map costs next to nothing there. The mean error is 4.81 K for rule 4 (rule 2: 4.83 K) and 2.22 K for rule 5 (rule 3: 2.24 K). One map shows the same total power as all maps together in every sample of Cases 11, 12, 13 and 15 and in 94 % of Case 14.
 
