@@ -18,6 +18,7 @@ The last one, "mean lines, for each area", is rules.one_map.
 """
 import argparse
 import sys
+from fractions import Fraction
 from pathlib import Path
 
 import h5py
@@ -35,7 +36,8 @@ def read(q: np.ndarray, width: float, height: float) -> dict:
     power, density = dict.fromkeys(WAYS, 0.0), {way: {} for way in WAYS}
     for p, found in rules.areas(q).items():
         lines = product[q == p]
-        size = {"smallest area": min(found), "smallest lines": lines.min(), "mean lines": lines[lines <= 1.5 * lines.min()].mean()}
+        kept = lines[lines <= 1.5 * lines.min()]
+        size = {"smallest area": min(found), "smallest lines": int(lines.min()), "mean lines": Fraction(int(kept.sum()), len(kept))}
         for way in WAYS:
             name, _, rounded = way.partition(", ")
             n = (len(found) if way == "areas" else round(sum(found) / size[name]) if rounded == "in total"

@@ -289,9 +289,11 @@ def test_reading_one_map_follows_the_words():
 @pytest.mark.parametrize("areas, chiplets", [
     ([(1, 2), (1, 3), (1, 3), (1, 3), (2, 2)], 5),      # 3 is exactly 1.5 times 2 and belongs to the mean: 31 / 11 cells, so 2 x 2 is one chiplet
     ([(1, 2), (1, 5)], 3),                              # 5 cells of size 2 are 2.5 chiplets, rounded to the even 2
+    ([(1, 2)] * 9 + [(1, 3)] * 8 + [(3, 3)], 21),       # 9 cells of size 18 / 7 are 3.5 chiplets, as a float a little less: the even 4
 ])
 def test_the_edges_of_reading_one_map(areas, chiplets):
     q = np.zeros((64, 64), np.float32)
     for n, (h, w) in enumerate(areas):
-        q[4 * n:4 * n + h, :w] = 7
+        row, col = 4 * (n % 15), 8 * (n // 15)
+        q[row:row + h, col:col + w] = 7
     assert rules.one_map(q, 40.0, 30.0).power == by_the_words(q) == 7 * chiplets

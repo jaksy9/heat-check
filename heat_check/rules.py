@@ -2,6 +2,7 @@
 
 `x` is a block of samples as the benchmark stores them, without the empty axis: (samples, channels, 64, 64).
 """
+from fractions import Fraction
 from typing import NamedTuple
 
 import numpy as np
@@ -246,7 +247,8 @@ def one_map(q: np.ndarray, width: float, height: float) -> Package:
     power, density = 0.0, {}
     for p, found in areas(q).items():
         sizes = product[q == p]
-        size = sizes[sizes <= 1.5 * sizes.min()].mean()
+        kept = sizes[sizes <= 1.5 * sizes.min()]
+        size = Fraction(int(kept.sum()), len(kept))   # exact: as a float, 9 cells of size 18 / 7 are less than three and a half
         n = sum(max(1, round(cells / size)) for cells in found)
         power += p * n
         density[p] = p * n / (sum(found) * cell)
