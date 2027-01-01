@@ -250,19 +250,24 @@ def spread(chiplets: np.ndarray, at: np.ndarray, weight: np.ndarray | None = Non
 
 
 def choose(layouts: dict, counts: dict) -> dict:
-    """The likeliest layout of each power where together no chiplets have to overlap, one change after the other."""
+    """The likeliest layout of each power where together no chiplets have to overlap, one change after the other.
+
+    First come pairs of chiplets that overlap wherever they lie in their gaps, then how far the others overlap.
+    """
     choice = {p: likeliest(areas, counts[p]) for p, areas in layouts.items()}
 
-    def wrong(c: dict) -> float:
+    def wrong(c: dict) -> tuple:
         chiplets = rows(layouts, c)
-        return overlap(chiplets, middle(chiplets))
+        apart = separations(chiplets, middle(chiplets)).max(0)
+        return int(np.isinf(apart).sum()), max(0.0, -float(apart[np.isfinite(apart)].min(initial=0)))
 
     now = wrong(choice)
-    while now > 1e-3:
-        best = min(((round(wrong(c), 3), -room(rows(layouts, c)[:, 1:]), c) for c in others(layouts, choice)), key=lambda t: t[:2], default=(now,))
-        if best[0] > now - 1e-3:
+    while now[0] or now[1] > 1e-3:
+        tried = [(*wrong(c), -room(rows(layouts, c)[:, 1:]), c) for c in others(layouts, choice)]
+        pairs, far, _, best = min(((n, round(d, 3), space, c) for n, d, space, c in tried), key=lambda t: t[:3], default=(*now, 0, None))
+        if pairs > now[0] or pairs == now[0] and far > now[1] - 1e-3:
             break
-        now, choice = best[0], best[2]
+        now, choice = (pairs, far), best
     return choice
 
 

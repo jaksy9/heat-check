@@ -136,6 +136,16 @@ def test_choose_changes_a_layout_that_cannot_be():
     assert layout.choose(layouts, {5.0: 1, 7.0: 1}) == {5.0: [(1, 1)], 7.0: [(1, 0)]}
 
 
+
+def test_choose_changes_two_layouts_that_cannot_be():
+    """Each change alone leaves the other pair overlapping wherever it lies. The first version went round in circles here."""
+    near, far = chips((3, 1, 0, 1, 0, 1)), chips((1, 3, 0, 0.5, 0, 0.5))
+    other = np.array([(7.0, 2, 2, 1.5, 1.6, 0, 0.1)])
+    shift = np.array([0, 0, 0, 20, 20, 0, 0])
+    layouts = {5.0: [{1: [near, far]}, {1: [near + shift, far + shift]}], 7.0: [{1: [other]}, {1: [other + shift]}]}
+    assert layout.choose(layouts, {5.0: 2, 7.0: 2}) == {5.0: [(1, 1), (1, 1)], 7.0: [(1, 0), (1, 0)]}
+
+
 def test_frame_only_where_no_chiplet_reaches_into_it(monkeypatch):
     frames = {}
     for name, x in (("inside", 3.3), ("near", 0.1), ("edge", 0.0)):
