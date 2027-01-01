@@ -233,6 +233,19 @@ def test_one_map_shows_what_can_be_seen_in_it(places, power):
     assert one_map.read(x[0, rules.POWER], width, height)[one_map.WAYS[-1]] == of     # the last way of the comparison is the rule's
 
 
+def test_fit_with_single_maps_finds_the_numbers_it_was_made_with():
+    in_line = [(20, 0, 0, 5), (20, 0, 5, 5)]            # two chiplets that look like one: 20 W in this map, 40 W in the other one
+    blocks = [package([in_line, [(20, 0, 0, 5), (20, 30, 30, 5)], APART], width=w, height=h) for w, h in ((60.0, 30.0), (40.0, 40.0))]
+    x = np.stack(blocks, 1).reshape(-1, 7, 64, 64)      # the packages in turn, as in S4
+    of = [rules.one_map(one[rules.POWER], *rules.sides(one[None])) for one in x]
+    assert [one.power for one in of] == [20, 20, 40, 40, 150, 150]
+    truth = [np.concatenate([rules.rule_3(x[i:i + 1].astype(float), of[i], 30, 4.3, c) for i in range(len(x))]) for c in (0.0, 0.5)]
+    for which, made_with in ((0, {"a": 30, "w": 4.3}), (1, {"a": 30, "w": 4.3, "c": 0.5})):
+        found = one_map.fit_again(x[:, rules.POWER], x[:, rules.AMBIENT, 0, 0].astype(float), x[:, rules.R_CONV, 0, 0].astype(float),
+                                  truth[which], [rules.sides(b) for b in blocks])[which]
+        assert found == pytest.approx(made_with, rel=2e-3)
+
+
 def test_rules_4_and_5_are_rules_2_and_3_with_the_own_map():
     x = package([APART, TOUCHING, [(90, 30, 30, 10)]])
     x[2, rules.GRID_X] /= 2                             # of another package

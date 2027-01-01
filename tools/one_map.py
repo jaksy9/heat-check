@@ -1,9 +1,11 @@
 """How rules 4 and 5 read the one power map of a sample: every way that was tried. Prints the tables of docs/one-map.md.
 
-    python tools/one_map.py --data DATASETS --opentherm OPENTHERM
+    python tools/one_map.py --data DATASETS --opentherm OPENTHERM [--fit]
 
 DATASETS   folder with level4_steady. Its power maps of train and all of val are read, not test. Of the unseen packages (S5)
            nothing is opened
+--fit      prints another table in place of these: a, w and c fitted on train again, now with single maps. For that the
+           temperatures of train are read too
 OPENTHERM  a clone of the benchmark at the commit in heat_check/__init__.py, for its metric file
 
 Rules 2 and 3 are scored on S4 val with total power and power densities from
@@ -26,6 +28,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from heat_check import rules, score  # noqa: E402
+from fit_rules import Fit  # noqa: E402
 
 WAYS = ["areas", *(f"{size}, {rounded}" for size in ("smallest area", "smallest lines", "mean lines") for rounded in ("in total", "for each area"))]
 
@@ -48,10 +51,47 @@ def read(q: np.ndarray, width: float, height: float) -> dict:
     return {way: rules.Package(power[way], density[way]) for way in WAYS}
 
 
+def fit_again(maps: np.ndarray, ambient: np.ndarray, r_conv: np.ndarray, truth: np.ndarray, sizes: list) -> tuple:
+    """The numbers of rules 2 and 3 as tools/fit_rules.py fits them, but every sample has what rules.one_map reads in its own map.
+
+    One entry for each sample, the packages in turn as in S4. `sizes`: the two sides of each package in mm.
+    """
+    q, y, rest = [], [], []
+    for n, size in enumerate(sizes):
+        mine, r = maps[n::len(sizes)], r_conv[n::len(sizes)]
+        own = [rules.one_map(one, *size) for one in mine]
+        power = np.array([one.power for one in own])
+        q.append(np.concatenate([rules.densities(one[None], of.density) for one, of in zip(mine, own)]).astype(np.float32))
+        y.append((truth[n::len(sizes)] - (ambient[n::len(sizes)] + power * r)[:, None, None]).astype(np.float32))
+        rest.append(power * rules.growth(r, *size))
+    fit, every = Fit(q, y, sizes), range(len(sizes))
+    return tuple({k: float(f"{v:.4g}") for k, v in fit.best(extra, every).items()} for extra in (None, rest))
+
+
+def print_fit(folder: Path, metric, x: np.ndarray, truth: np.ndarray, cases: np.ndarray) -> None:
+    """S4 val, every sample with its own map: with the numbers of heat_check/rules.py and with those fitted on single maps."""
+    with h5py.File(folder / "input.mat") as f:
+        maps, cooling = f["data"][:score.TRAIN, rules.POWER, 0], f["data"][:score.TRAIN, rules.AMBIENT:, 0, 0, 0].astype(float)
+    with h5py.File(folder / "output.mat") as f:
+        known = f["data"][:score.TRAIN, 0]
+    sizes = [rules.sides(x[n:n + 1]) for n in range(score.CASES)]
+    again = fit_again(maps, cooling[:, 0], cooling[:, 2], known, sizes)
+    own = [rules.one_map(one[rules.POWER], *rules.sides(one[None])) for one in x]
+    packages = list(dict.fromkeys(cases.tolist()))
+    print("| Rule | Fitted with | Numbers | " + " | ".join(score.METRICS) + " | MAE of " + " | ".join(packages) + " |\n|---|---|---|" + "---:|" * (len(score.METRICS) + len(packages)))
+    for name, rule, frozen, new in (("4", rules.rule_2, rules.RULE_2, again[0]), ("5", rules.rule_3, rules.RULE_3, again[1])):
+        for title, numbers in (("many maps (frozen)", frozen), ("single maps", new)):
+            s = score.scores(metric, score.predict(lambda one, of: rule(one, of, **numbers), x, own)[0], truth, cases)
+            print(f"| {name} | {title} | " + ", ".join(f"{k} = {v:g}" for k, v in numbers.items()) + " | "
+                  + " | ".join(f"{s['all'][key]:.{3 if key == 'r2' else 2}f}" for key in score.METRICS.values()) + " | "
+                  + " | ".join(f"{s[c][score.METRICS['MAE']]:.2f}" for c in packages) + " |")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--data", type=Path, required=True)
     ap.add_argument("--opentherm", type=Path, required=True)
+    ap.add_argument("--fit", action="store_true")
     args = ap.parse_args()
     metric, folder = score.benchmark_metric(args.opentherm), args.data / "level4_steady"
     with h5py.File(folder / "input.mat") as f:
@@ -60,6 +100,8 @@ def main() -> None:
         truth = f["data"][score.TRAIN:score.TEST]
     number = np.arange(score.TRAIN, score.TEST) % score.CASES
     cases = np.array([f"Case{n + 1}" for n in number])
+    if args.fit:
+        return print_fit(folder, metric, x, truth, cases)
     many = [rules.package(maps[n::score.CASES], *rules.sides(x[number == n])) for n in range(score.CASES)]
     own = [read(one[rules.POWER], *rules.sides(one[None])) for one in x]
     ways = {"many maps": [many[n] for n in number], **{way: [one[way] for one in own] for way in WAYS}}
