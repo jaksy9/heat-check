@@ -22,7 +22,7 @@ COMMIT = "a7a3286e368867c26381e0a23e36b3e273bdeda9"
 LAYERS = ["substrate", "C4", "interposer", "microbumps", "chiplets", "interface"]
 CHIPS, BUMPS = 4, 3
 LOCK = 0.95         # one unit that covers this share of a cell gives it its conductivity (temperature_grid.h:57)
-SLIVER = 0.01       # mm, thinner gaps between chiplets stay unfilled
+SAME = 1e-4         # mm, edges closer than this count as one
 
 
 @dataclass(frozen=True)
@@ -34,7 +34,7 @@ class Settings:
     bumps_between: float | None = 1.6   # between them; None: the filler of the sample
     frame: float = 0.0                  # width of the frame around the microbumps and the chiplets
     k_frame: float = 0.0
-    frame_always: bool = False          # else there is no frame in a sample with a chiplet on the edge
+    frame_always: bool = False          # else there is no frame in a sample where a chiplet reaches into it
     t_sink: float = 0.0069
     k_sink: float = 400.0
     sink: float = 2.0                   # side of the heatsink / (width + height of the interposer)
@@ -44,8 +44,8 @@ class Settings:
     second_path: bool = False           # only in the real program
     layer: int = 0                      # the layer that the labels show
 
-    def for_map(self, on_edge: bool) -> "Settings":
-        return replace(self, frame=0.0) if on_edge and not self.frame_always else self
+    def without_frame(self) -> "Settings":
+        return replace(self, frame=0.0)
 
 
 @dataclass(frozen=True)
@@ -59,49 +59,62 @@ class Sample:
     ambient: float
 
 
-def filler_units(size: tuple, side: np.ndarray, at: np.ndarray, frame: float) -> np.ndarray:
-    """Rectangles (x, y, width, height) that fill what the chiplets leave open.
+@dataclass(frozen=True)
+class Pattern:
+    """How the filler is cut: `lines` names the edges (mm, chiplet or -1, 0 lower or 1 upper edge) of each axis, `units` holds the lines (from, to, from, to) of each rectangle."""
+    lines: tuple
+    units: np.ndarray
 
-    HotSpot needs them as units, and how the space is cut matters a little (LOCK). Cut as the old ATPlace2.5D flow does it:
-    from the lower side up, an empty strip ends at the first chiplet. Where chiplets stand on the side, cut along their
-    edges, and go on in each piece with the other axis.
+    def rectangles(self, side: np.ndarray, at: np.ndarray) -> np.ndarray:
+        """(x, y, width, height) of every unit. The pattern of nearly the same positions can be used too."""
+        x, y = (np.where(chip < 0, place, at[a, chip] + upper * side[a, chip]) for a, (place, chip, upper) in enumerate(self.lines))
+        i, j, m, n = self.units.T
+        return np.column_stack([x[i], y[m], x[j] - x[i], y[n] - y[m]])
+
+
+def cut(size: tuple, side: np.ndarray, at: np.ndarray, frame: float, least: tuple = (0.0, 0.0)) -> Pattern:
+    """Fill what the chiplets leave open with rectangles, always the largest empty one first.
+
+    HotSpot needs the filler as units, and how the space is cut matters where one unit covers LOCK of a cell. This way of
+    cutting was found by trying (docs/hotspot.md), no source names it. Units with a side below `least` are left out.
     """
-    out = []
-
-    def cut(boxes: list, low: tuple, high: tuple, a: int) -> None:
-        b = 1 - a
-        if high[0] - low[0] < SLIVER or high[1] - low[1] < SLIVER:
-            return
-        if not boxes:
-            out.append((*low, high[0] - low[0], high[1] - low[1]))
-            return
-        if len(boxes) == 1 and all(boxes[0][i] - low[i] < SLIVER and high[i] - boxes[0][i + 2] < SLIVER for i in (0, 1)):
-            return
-        standing = [box for box in boxes if box[b] - low[b] < SLIVER]
-        lines = sorted({v for box in standing for v in (box[a], box[a + 2]) if v - low[a] >= SLIVER and high[a] - v >= SLIVER})
-        if not lines:
-            first = min(box[b] for box in boxes)
-            if first - low[b] <= 1e-9:
-                return
-            out.append((*low, first - low[0], high[1] - low[1]) if b == 0 else (*low, high[0] - low[0], first - low[1]))
-            cut(boxes, (first, low[1]) if b == 0 else (low[0], first), high, a)
-            return
-        for start, end in zip([low[a], *lines], [*lines, high[a]]):
-            here, later = [], []
-            for box in boxes:
-                if box[a + 2] - end < SLIVER:
-                    here.append(box)
-                elif end - box[a] >= SLIVER:
-                    here.append((box[0], box[1], end, box[3]) if a == 0 else (box[0], box[1], box[2], end))
-                    later.append((end, *box[1:]) if a == 0 else (box[0], end, box[2], box[3]))
-                else:
-                    later.append(box)
-            boxes = later
-            cut(here, (start, low[1]) if a == 0 else (low[0], start), (end, high[1]) if a == 0 else (high[0], end), b)
-
-    boxes = [tuple(map(float, (x, y, x + w, y + h))) for x, y, w, h in zip(*at, *side)]
-    cut(boxes, (frame, frame), (size[0] - frame, size[1] - frame), 0)
-    return np.array(out).reshape(-1, 4)
+    lines = []
+    for a in (0, 1):
+        place = np.concatenate([[frame, size[a] - frame], at[a], at[a] + side[a]])
+        count = at.shape[1]
+        chip = np.concatenate([[-1, -1], np.arange(count), np.arange(count)])
+        upper = np.repeat([0, 0, 1], [2, count, count])
+        order = [n for n in np.argsort(place, kind="stable") if frame - SAME <= place[n] <= size[a] - frame + SAME]
+        kept = order[:1]
+        for n in order[1:]:
+            if place[n] - place[kept[-1]] > SAME:
+                kept.append(n)
+        lines.append((place[kept], chip[kept], upper[kept]))
+    x, y = lines[0][0], lines[1][0]
+    mid_x, mid_y = (x[1:] + x[:-1]) / 2, (y[1:] + y[:-1]) / 2
+    free = ~((mid_x > at[0][:, None]) & (mid_x < (at[0] + side[0])[:, None])).T.astype(int).dot(
+        ((mid_y > at[1][:, None]) & (mid_y < (at[1] + side[1])[:, None])).astype(int)).astype(bool)
+    i, j = np.triu_indices(len(mid_x))                          # every range of columns
+    wide = x[j + 1] - x[i]
+    i, j, wide = (v[wide >= max(least[0], SAME)] for v in (i, j, wide))
+    area, low, high = np.zeros(len(i)), np.zeros(len(i), int), np.zeros(len(i), int)
+    units, again = [], np.arange(len(i))
+    while True:
+        blocked = np.concatenate([np.zeros((1, len(mid_y)), int), np.cumsum(~free, 0)])
+        shut = blocked[j[again] + 1] - blocked[i[again]] > 0    # the highest empty stretch of each range
+        start = np.maximum.accumulate(np.where(shut, np.arange(1, len(mid_y) + 1), 0), 1)
+        tall = y[1:] - y[start]
+        best = tall.argmax(1)
+        row = np.arange(len(again))
+        tall = tall[row, best]
+        area[again] = np.where(tall >= max(least[1], SAME), tall * wide[again], 0)
+        low[again], high[again] = start[row, best], best + 1
+        if not len(area) or area.max() <= 0:
+            return Pattern(tuple(lines), np.array(units, int).reshape(-1, 4))
+        n = int(area.argmax())
+        units.append((i[n], j[n] + 1, low[n], high[n]))
+        free[i[n]:j[n] + 1, low[n]:high[n]] = False
+        again = np.nonzero((i <= j[n]) & (j >= i[n]) & (low < high[n]) & (high > low[n]))[0]
 
 
 def frame_units(size: tuple, f: float) -> list:
@@ -115,30 +128,24 @@ def shares(low, side, size: float, n: int) -> np.ndarray:
     return np.clip(np.minimum(low + side, edge + size / n) - np.maximum(low, edge), 0, None) * n / size
 
 
-def largest(a: np.ndarray, b: np.ndarray) -> np.ndarray:
-    """The largest share that one unit has of each cell."""
-    out = np.zeros((a.shape[1], b.shape[1]))
-    for u, v in zip(a, b):
-        i, j = np.nonzero(u)[0], np.nonzero(v)[0]
-        if len(i) and len(j):
-            part = np.s_[i[0]:i[-1] + 1, j[0]:j[-1] + 1]
-            out[part] = np.maximum(out[part], np.outer(u[part[0]], v[part[1]]))
-    return out
+def locked(a: np.ndarray, b: np.ndarray) -> np.ndarray:
+    """The cells that one single unit covers by LOCK or more. Units do not overlap, so no cell has two of them."""
+    return (a * (a >= LOCK)).T @ (b * (b >= LOCK)) >= LOCK
 
 
-def cells(s: Settings, sample: Sample, at: np.ndarray, n: int = 64) -> tuple:
+def cells(s: Settings, sample: Sample, at: np.ndarray, n: int = 64, pattern: Pattern | None = None) -> tuple:
     """Conductivity of every cell in the six layers, and the power of every cell of the chiplet layer in W (temperature_grid.c:60-199, 220-335 and 1681-1722)."""
     (w, h), side = sample.size, sample.side
     x, y = shares(at[0], side[0], w, n), shares(at[1], side[1], h, n)
-    rest = filler_units(sample.size, side, at, s.frame)
+    rest = (pattern or cut(sample.size, side, at, s.frame, (LOCK * w / n, LOCK * h / n))).rectangles(side, at)      # smaller units lock no cell
     u, v = shares(rest[:, 0], rest[:, 2], w, n), shares(rest[:, 1], rest[:, 3], h, n)
     edge = np.array(frame_units(sample.size, s.frame)).reshape(-1, 4)
     edge = shares(edge[:, 0], edge[:, 2], w, n).T @ shares(edge[:, 1], edge[:, 3], h, n)
-    on, off, one_on, one_off = x.T @ y, u.T @ v, largest(x, y), largest(u, v)
+    on, one_on, one_off = x.T @ y, locked(x, y), locked(u, v)
 
     def mixed(chip: float, between: float) -> np.ndarray:
-        k = on * chip + off * between + edge * s.k_frame
-        return np.where(one_off >= LOCK, between, np.where(one_on >= LOCK, chip, k))
+        k = on * chip + np.clip(1 - on - edge, 0, None) * between + edge * s.k_frame
+        return np.where(one_off, between, np.where(one_on, chip, k))
 
     k = np.ones((6, n, n)) * np.array(s.k)[:, None, None]
     k[CHIPS] = mixed(s.k[CHIPS], sample.filler)
@@ -264,7 +271,7 @@ def write_files(folder: Path, s: Settings, sample: Sample, at: np.ndarray) -> li
         numbers = [repr(float(v) / 1e3) for v in (w, h, x, y)] + ([] if k is None else ["1.0e6", repr(1 / float(k))])   # the heat capacity is not used in a steady state
         return "\t".join([name, *numbers]) + "\n"
 
-    rest = filler_units(sample.size, sample.side, at, s.frame)
+    rest = cut(sample.size, sample.side, at, s.frame).rectangles(sample.side, at)
     names = [*(f"Chiplet_{i}" for i in range(len(sample.power))), *(f"Filler_{i}" for i in range(len(rest)))]
     edges = frame_units(sample.size, s.frame)
 

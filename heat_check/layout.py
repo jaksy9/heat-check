@@ -11,7 +11,7 @@ N = 64
 POWER, WIDTH, HEIGHT, X0, X1, Y0, Y1 = range(7)
 SMALL = 1e-6        # mm
 BUDGET = 20_000     # steps to cover one connected area with chiplets
-WAYS = 12           # ways to lay the chiplets of one power that are kept
+WAYS = 40           # ways to cover one area with the same number of chiplets that are kept
 
 
 def touches_edge(q: np.ndarray) -> bool:
@@ -56,6 +56,11 @@ def connected(mask: np.ndarray) -> list:
     return out
 
 
+def apart(one: tuple, other: tuple) -> bool:
+    """Whether two chiplets (side, side, gap, gap) can lie in their gaps without overlapping."""
+    return any(b[2 + 2 * k + 1] >= a[2 + 2 * k] + a[k] - SMALL for a, b in ((one, other), (other, one)) for k in (0, 1))
+
+
 def coverings(area: list, kinds: list, size: tuple, margin: float, most: int) -> dict:
     """All ways to cover one connected area with up to `most` chiplets, by their number. `kinds`: (points, points, side, side)."""
     left = np.zeros((N, N), bool)
@@ -77,9 +82,10 @@ def coverings(area: list, kinds: list, size: tuple, margin: float, most: int) ->
             if i + a > N or j + b > N or not left[i:i + a, j:j + b].all():
                 continue
             x, y = gap(i, i + a - 1, w, size[0], margin), gap(j, j + b - 1, h, size[1], margin)
-            if x and y:
+            new = (w, h, *x, *y) if x and y else None
+            if new and all(apart(new, old) for old in chosen):
                 left[i:i + a, j:j + b] = False
-                go(open_points - a * b, [*chosen, (w, h, *x, *y)])
+                go(open_points - a * b, [*chosen, new])
                 left[i:i + a, j:j + b] = True
 
     go(len(area), [])
@@ -112,9 +118,10 @@ def grouped(ways: list, step: tuple) -> list:
 
 
 def layouts(q: np.ndarray, size: tuple, chiplets: list, margin: float = 0.) -> dict:
-    """For every power value the likeliest ways to lay its chiplets so that they give this map: {power: [layout, ...]}.
+    """For every power value the areas of the map and how its chiplets can cover them: {power: [{number of chiplets: [layout, ...]}, ...]}.
 
-    `chiplets`: (power, side, side) of each, equal powers have equal sides. `margin`: how far from the edge all chiplets stay.
+    The likeliest layout comes first. `chiplets`: (power, side, side) of each, equal powers have equal sides. `margin`: how far
+    from the edge all chiplets stay.
     """
     out = {}
     step = (size[0] / (N - 1), size[1] / (N - 1))
@@ -124,18 +131,48 @@ def layouts(q: np.ndarray, size: tuple, chiplets: list, margin: float = 0.) -> d
         sides = [(a, b)] if abs(a - b) < SMALL else [(a, b), (b, a)]
         kinds = sorted(((i, j, w, h) for w, h in sides for i in points(w, size[0]) for j in points(h, size[1])), key=lambda k: -k[0] * k[1])
         areas = connected(q == np.float32(power))
-        best = {0: [(0., [])]}
+        out[power] = []
         for area in areas:
-            new = {}
-            for more, ways in coverings(area, kinds, size, margin, len(same) - len(areas) + 1).items():
-                ways = grouped(sorted(ways, key=room, reverse=True)[:300], step)[:WAYS]
-                for n, old in best.items():
-                    if n + more <= len(same):
-                        new.setdefault(n + more, []).extend((r + s, [*t, w]) for r, t in old for s, w in ways)
-            best = {n: sorted(v, key=lambda e: -e[0])[:WAYS] for n, v in new.items()}
-        if len(same) not in best:
-            raise ValueError(f"no way to lay {len(same)} chiplets of {power} W")
-        out[power] = [np.column_stack([np.full(len(same), power), np.concatenate(t)]) for _, t in best[len(same)]]
+            found = coverings(area, kinds, size, margin, len(same) - len(areas) + 1)
+            out[power].append({n: [np.column_stack([np.full(n, power), way]) for _, way in grouped(sorted(ways, key=room, reverse=True)[:300], step)[:WAYS]]
+                               for n, ways in found.items()})
+    return out
+
+
+def likeliest(areas: list, count: int) -> list:
+    """Which layout of each area together have `count` chiplets and leave them the most space: [(number, 0), ...]."""
+    best = {0: (0., [])}
+    for area in areas:
+        new = {}
+        for had, (space, chosen) in best.items():
+            for n, ways in area.items():
+                here = (space + room(ways[0][:, 1:]), [*chosen, (n, 0)])
+                if had + n <= count and (had + n not in new or here[0] > new[had + n][0]):
+                    new[had + n] = here
+        best = new
+    if count not in best:
+        raise ValueError(f"no way to lay {count} chiplets")
+    return best[count][1]
+
+
+def rows(layouts: dict, choice: dict) -> np.ndarray:
+    """The layout of the whole package for {power: [(number, which), ...]}."""
+    return np.concatenate([layouts[p][k][n][which] for p, chosen in choice.items() for k, (n, which) in enumerate(chosen)])
+
+
+def others(layouts: dict, choice: dict) -> list:
+    """The choices one change away: another layout of one area, or a chiplet less in one area and one more in another."""
+    out = []
+    for p, chosen in choice.items():
+        def change(new: dict) -> None:
+            out.append({**choice, p: [new.get(k, old) for k, old in enumerate(chosen)]})
+        for k, (n, which) in enumerate(chosen):
+            for other in range(len(layouts[p][k][n])):
+                if other != which:
+                    change({k: (n, other)})
+            for m, (more, _) in enumerate(chosen):
+                if m != k and n - 1 in layouts[p][k] and more + 1 in layouts[p][m]:
+                    change({k: (n - 1, 0), m: (more + 1, 0)})
     return out
 
 
