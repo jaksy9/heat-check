@@ -97,7 +97,7 @@ Mean error (MAE) for each package:
 | 5 | many maps | 11.01 | 1.88 | 3.50 | 12.71 | 7.28 | 4.19 | 2.51 | 1.98 | 7.31 | 5.39 |
 | 5 | single maps | 10.67 | 1.77 | 4.56 | 12.15 | 9.44 | 4.30 | 2.78 | 2.55 | 7.34 | 6.51 |
 
-So the many maps in the fit help in RMSE, mean error and at the worst cell: 0.43 K of the mean error for rule 5, 0.07 K for rule 4. Single maps are better in R2 and at the hottest cells: 0.30 K of the peak error for rule 5, 1.33 K for rule 4 (from the unrounded values). These numbers are no new rule: nothing was scored with them on the unseen packages.
+So the many maps in the fit help in RMSE, mean error and at the worst cell: 0.43 K of the mean error for rule 5, 0.08 K for rule 4. Single maps are better in R2 and at the hottest cells: 0.30 K of the peak error for rule 5, 1.33 K for rule 4. These differences are from the unrounded values. These numbers are no new rule: nothing was scored with them on the unseen packages.
 
 Made with the code at `9578cdf470a91d3e3b8b47c4cc83136398bc5a10`, the data set and the metric file as above (30 seconds, S4 `test` is not read, nothing of the unseen packages is opened):
 
