@@ -114,7 +114,19 @@ def with_settings(args: argparse.Namespace, settings: hotspot.Settings, number: 
 
 
 def real(args: argparse.Namespace, program: Path, kind: str, number: int) -> tuple:
-    """The real program for one sample: `moved`, `from the map`, `second path`, or `all layers` (the largest difference to the equations)."""
+    """The map of the real program for one sample and its seconds, kept in FOLDER/program. `kind`: moved, from the map, second path, or all layers."""
+    path = args.out / "program" / f"{kind} {number}.npz"
+    if not path.exists():
+        path.parent.mkdir(exist_ok=True)
+        t, seconds = simulated(args, program, kind, number)
+        part = path.with_suffix(".part.npz")
+        np.savez(part, t=t, seconds=seconds)
+        part.rename(path)
+    with np.load(path) as f:
+        return f["t"], float(f["seconds"])
+
+
+def simulated(args: argparse.Namespace, program: Path, kind: str, number: int) -> tuple:
     (settings, given), *_ = load(args, CHOSEN, number)[0]
     if kind == "from the map":
         chiplets = layout.rows(given["layouts"], layout.choose(given["layouts"], given["counts"]))
@@ -124,9 +136,9 @@ def real(args: argparse.Namespace, program: Path, kind: str, number: int) -> tup
         chiplets, at = kept["chiplets"], kept["at"]
         settings = replace(settings, frame=float(kept["frame"]))
     sample = hotspot.Sample(given["size"], chiplets[:, layout.POWER], chiplets[:, [layout.WIDTH, layout.HEIGHT]].T, given["filler"], given["r_conv"], given["ambient"])
-    if kind == "all layers":
+    if kind == "all layers":                                    # the largest difference to the equations
         t, seconds = hotspot.run(program, settings, sample, at, all_layers=True)
-        return float(np.abs(t[:6] - hotspot.solve(settings, sample, at)[0][:6]).max()), seconds
+        return np.abs(t - hotspot.solve(settings, sample, at)[0]).max(), seconds
     return hotspot.run(program, replace(settings, second_path=kind == "second path"), sample, at)
 
 
@@ -173,9 +185,11 @@ def main() -> None:
                 print(name, {k: round(v, 4) for k, v in out["variants"][name]["all"].items()}, file=sys.stderr, flush=True)
         for kind in {"program": ("moved", "from the map", "second path"), "confirm": ("moved", "from the map")}.get(args.step, ()):
             maps, seconds = zip(*pool.map(partial(real, args, program, kind), numbers))
-            out[f"{kind}, program"], out[f"seconds of the program, {kind}"] = judged(list(maps)), round(float(np.mean(seconds)), 2)
+            same = np.abs(np.array(maps) - truth[:, 0]) < 0.005
+            out[f"{kind}, program"] = {"scores": judged(list(maps)), "cells with the same two decimals": round(float(same.mean()), 4),
+                                       "seconds": round(float(np.mean(seconds)), 2), "MAE of each sample": np.abs(np.array(maps) - truth[:, 0]).mean((1, 2)).round(4).tolist()}
         if args.step == "program":
-            out["largest difference between equations and program in any layer"] = max(d for d, _ in pool.map(partial(real, args, program, "all layers"), numbers))
+            out["largest difference between equations and program in any layer"] = max(float(d) for d, _ in pool.map(partial(real, args, program, "all layers"), numbers))
     text = json.dumps(out, indent=1)
     (args.out / f"{args.step}.json").write_text(text + "\n")
     print(text)
