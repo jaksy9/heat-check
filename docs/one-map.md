@@ -1,43 +1,83 @@
-# What the rules reach with one map
+# How one power map is read
 
-A rule gets the total power and the chiplet areas of a package from many of its power maps (1,080 for a known package, 1,000 for an unseen one). A network sees only the map of the sample. This page shows, on the known packages, what the rules reach if they too get only the map of the sample. On the unseen packages it was not tried: that would be another rule.
+Rules 2 and 3 get the total power and the chiplet areas of a package from many of its power maps. A network sees only the map of the sample. [Rules 4 and 5](rules.md#rules-4-and-5-in-full) are the same rules with one map. This page says how they read it, and how that was chosen on the known packages.
 
-**In short.** The rules get clearly worse, how much depends on how the one map is read. The mean error of rule 3 grows from 3.45 K to 7.53 or 10.64 K, that of rule 2 from 7.48 to 9.92 or 13.09 K, that of rule 1 from 29.09 to 29.64 or 32.27 K. Whether rules 2 and 3 would still beat the best network on the unseen packages with one map is **open**. These numbers do not answer it: they are from other packages with more power, and there can be better ways to read one map.
+**In short.** Seven ways were compared on S4 `val`. The one that was taken, "mean lines, for each area", gives rule 3 the smallest mean error of the seven, 5.78 K in place of 3.44 K with many maps. For rule 2 it gives 9.12 K, and the best way 9.08 K, in place of 7.46 K. Both rules use the same way. It is wrong about the total power in the fewest samples.
 
-**Two ways to read one map.** Chiplets of equal power that touch look like one.
-- **By areas,** as the rules read many maps: every connected area is one chiplet. The total power is too low in 2,555 of 3,000 samples, on average by 21.0 %.
-- **By size:** the number of chiplets of a power is the number of its cells divided by its smallest area in the map, rounded. The total power is too low in 756 and too high in 1,242 samples, on average 2.8 % too low.
+**The ways.** Chiplets of equal power that touch look like one.
+- **Areas:** every connected area of equal power is one chiplet. Rules 1 to 3 read many maps like this and take the largest count.
+- **By size:** the number of chiplets of a power is the number of its cells divided by the size of one chiplet. That size is the **smallest area** of this power in the map, or the **smallest lines**: through each cell run two lines of equal power, and their lengths multiplied are the size of its chiplet, unless a line runs on into a chiplet that touches. Or the **mean lines**: the mean of these products, without those above 1.5 times the smallest. The number is rounded **in total** for all areas of a power together, or **for each area**, at least one.
 
-**What it means.** Whoever designs a package knows its total power and its chiplets. For that use the many maps are no unfair help. For the question whether a rule is better than a network, they are.
+**How often the total power is wrong,** 1,200 samples:
 
-S4 `test`, 3,000 samples, in K (R2 has no unit):
+| One map, read by | too little power | too much | mean difference |
+|---|---:|---:|---:|
+| areas | 88% | 0% | -24.2% |
+| smallest area, in total | 29% | 37% | -4.6% |
+| smallest area, for each area | 31% | 28% | -7.0% |
+| smallest lines, in total | 21% | 41% | -1.1% |
+| smallest lines, for each area | 23% | 30% | -3.7% |
+| mean lines, in total | 25% | 13% | -5.6% |
+| mean lines, for each area | 24% | 12% | -5.7% |
 
-| Rule | RMSE | MAE | R2 | MaxAE | Peak error | Top-50 MAE |
+**Rule 2,** mean over all samples, in K (R2 has no unit). "Many maps" is rule 2 itself, the last row is rule 4:
+
+| Read by | RMSE | MAE | R2 | MaxAE | Peak error | Top-50 MAE |
 |---|---:|---:|---:|---:|---:|---:|
-| 1, many maps | 30.626 | 29.095 | -0.341 | 47.538 | 47.538 | 47.108 |
-| 1, own map, by areas | 33.677 | 32.265 | -0.697 | 50.708 | 50.708 | 50.279 |
-| 1, own map, by size | 31.137 | 29.638 | -0.437 | 48.081 | 48.081 | 47.651 |
-| 2, many maps | 8.503 | 7.482 | 0.883 | 16.098 | 9.967 | 10.316 |
-| 2, own map, by areas | 14.284 | 13.093 | 0.537 | 23.758 | 20.048 | 20.634 |
-| 2, own map, by size | 11.064 | 9.923 | 0.724 | 19.595 | 13.294 | 13.626 |
-| 3, many maps | 4.178 | 3.446 | 0.975 | 10.892 | 4.193 | 4.904 |
-| 3, own map, by areas | 11.676 | 10.644 | 0.642 | 21.017 | 16.141 | 17.508 |
-| 3, own map, by size | 8.432 | 7.530 | 0.801 | 16.464 | 8.937 | 9.536 |
+| many maps | 8.45 | 7.46 | 0.878 | 15.85 | 9.81 | 10.14 |
+| areas | 15.31 | 14.06 | 0.467 | 25.37 | 21.91 | 22.38 |
+| smallest area, in total | 11.27 | 10.09 | 0.708 | 19.95 | 13.80 | 14.22 |
+| smallest area, for each area | 11.20 | 10.04 | 0.707 | 19.82 | 14.23 | 14.70 |
+| smallest lines, in total | 10.29 | 9.17 | 0.773 | 18.44 | 11.95 | 12.30 |
+| smallest lines, for each area | 10.18 | 9.08 | 0.773 | 18.27 | 12.38 | 12.78 |
+| mean lines, in total | 10.23 | 9.10 | 0.767 | 18.40 | 12.84 | 13.29 |
+| mean lines, for each area | 10.24 | 9.12 | 0.767 | 18.41 | 12.87 | 13.31 |
 
-MAE for each package:
+Mean error (MAE) for each package:
 
-| Rule | Case1 | Case2 | Case3 | Case4 | Case5 | Case6 | Case7 | Case8 | Case9 | Case10 |
+| Read by | Case1 | Case2 | Case3 | Case4 | Case5 | Case6 | Case7 | Case8 | Case9 | Case10 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 1, many maps | 29.06 | 12.10 | 26.26 | 44.50 | 40.61 | 28.06 | 14.94 | 15.28 | 44.38 | 35.75 |
-| 1, own map, by areas | 33.46 | 12.34 | 28.65 | 50.18 | 48.67 | 30.06 | 16.30 | 18.57 | 46.70 | 37.73 |
-| 1, own map, by size | 33.25 | 12.11 | 26.60 | 47.76 | 43.61 | 28.14 | 14.52 | 13.64 | 43.63 | 33.10 |
-| 2, many maps | 6.12 | 3.04 | 7.76 | 12.60 | 10.41 | 6.78 | 3.22 | 2.66 | 13.69 | 8.54 |
-| 2, own map, by areas | 13.87 | 3.41 | 10.61 | 26.41 | 23.16 | 10.47 | 4.50 | 7.99 | 18.87 | 11.63 |
-| 2, own map, by size | 13.45 | 3.06 | 8.19 | 21.15 | 15.60 | 7.29 | 3.55 | 3.86 | 13.51 | 9.57 |
-| 3, many maps | 2.97 | 1.97 | 3.57 | 5.21 | 4.92 | 3.16 | 2.30 | 1.97 | 5.12 | 3.28 |
-| 3, own map, by areas | 12.66 | 2.25 | 7.67 | 23.73 | 20.81 | 8.56 | 3.52 | 7.20 | 12.10 | 7.93 |
-| 3, own map, by size | 12.16 | 2.00 | 4.16 | 16.58 | 11.67 | 4.03 | 2.87 | 4.48 | 8.04 | 9.32 |
+| many maps | 5.97 | 3.29 | 7.93 | 13.06 | 10.57 | 6.99 | 3.32 | 2.74 | 12.65 | 8.04 |
+| areas | 14.32 | 3.73 | 12.41 | 28.67 | 20.61 | 11.60 | 5.74 | 9.23 | 18.95 | 15.34 |
+| smallest area, in total | 13.76 | 3.42 | 9.15 | 22.40 | 13.15 | 7.54 | 3.88 | 3.72 | 13.37 | 10.52 |
+| smallest area, for each area | 13.76 | 3.42 | 9.15 | 22.47 | 12.92 | 7.81 | 3.74 | 2.89 | 14.23 | 9.96 |
+| smallest lines, in total | 12.47 | 3.31 | 7.89 | 19.24 | 12.22 | 7.21 | 3.73 | 3.91 | 12.41 | 9.37 |
+| smallest lines, for each area | 12.47 | 3.30 | 7.89 | 19.33 | 11.87 | 7.47 | 3.53 | 2.99 | 13.22 | 8.73 |
+| mean lines, in total | 12.50 | 3.30 | 7.89 | 19.32 | 11.97 | 7.50 | 3.59 | 2.72 | 13.73 | 8.53 |
+| mean lines, for each area | 12.50 | 3.30 | 7.89 | 19.34 | 11.97 | 7.52 | 3.58 | 2.70 | 13.76 | 8.62 |
 
-Made with the code at `a6d3e99d30b2e0461454e292b7be1f18e6643e6b`, the data set at `104ea6090fc757f047f441cc0ca7bd20e7870075` and the benchmark's metric file at `ed7d3121c981c83316333741b32654c16d277dae` (about 25 seconds, nothing of the unseen packages is opened):
+**Rule 3,** the last row is rule 5:
+
+| Read by | RMSE | MAE | R2 | MaxAE | Peak error | Top-50 MAE |
+|---|---:|---:|---:|---:|---:|---:|
+| many maps | 4.17 | 3.44 | 0.973 | 10.90 | 4.17 | 4.76 |
+| areas | 12.81 | 11.72 | 0.580 | 22.54 | 18.01 | 19.28 |
+| smallest area, in total | 8.56 | 7.57 | 0.793 | 17.03 | 9.34 | 10.30 |
+| smallest area, for each area | 8.11 | 7.13 | 0.800 | 16.50 | 9.40 | 10.63 |
+| smallest lines, in total | 7.44 | 6.53 | 0.857 | 15.29 | 7.72 | 8.24 |
+| smallest lines, for each area | 6.93 | 6.03 | 0.865 | 14.66 | 7.70 | 8.50 |
+| mean lines, in total | 6.70 | 5.79 | 0.864 | 14.44 | 7.82 | 8.86 |
+| mean lines, for each area | 6.68 | 5.78 | 0.864 | 14.41 | 7.82 | 8.88 |
+
+Mean error (MAE) for each package:
+
+| Read by | Case1 | Case2 | Case3 | Case4 | Case5 | Case6 | Case7 | Case8 | Case9 | Case10 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| many maps | 2.94 | 1.87 | 3.42 | 5.63 | 5.00 | 3.19 | 2.29 | 1.96 | 4.81 | 3.33 |
+| areas | 13.40 | 2.23 | 9.56 | 24.60 | 18.77 | 9.63 | 4.85 | 8.45 | 13.03 | 12.70 |
+| smallest area, in total | 12.77 | 1.99 | 4.99 | 16.44 | 8.73 | 4.73 | 3.07 | 4.25 | 9.17 | 9.60 |
+| smallest area, for each area | 12.77 | 1.98 | 4.99 | 16.50 | 8.44 | 4.69 | 2.79 | 2.72 | 7.94 | 8.52 |
+| smallest lines, in total | 10.99 | 1.89 | 3.50 | 12.64 | 7.69 | 4.24 | 2.98 | 4.55 | 8.21 | 8.64 |
+| smallest lines, for each area | 10.99 | 1.88 | 3.50 | 12.70 | 7.18 | 4.14 | 2.59 | 2.91 | 6.94 | 7.43 |
+| mean lines, in total | 11.01 | 1.88 | 3.50 | 12.69 | 7.28 | 4.17 | 2.51 | 2.00 | 7.35 | 5.53 |
+| mean lines, for each area | 11.01 | 1.88 | 3.50 | 12.71 | 7.28 | 4.19 | 2.51 | 1.98 | 7.31 | 5.39 |
+
+Made with the code at `9417c2140e4b53f6074570bf6971528cc1d54195`, the data set at `104ea6090fc757f047f441cc0ca7bd20e7870075` and the benchmark's metric file at `ed7d3121c981c83316333741b32654c16d277dae` (20 seconds, S4 `test` is not read, nothing of the unseen packages is opened):
 
     python tools/one_map.py --data DATASETS --opentherm OPENTHERM
+
+## What this does not show
+- **The way that was taken is not the best everywhere.** For rule 3 "smallest lines, for each area" is a little better in R2, peak error and Top-50 MAE, for rule 2 in every metric. "Mean lines, in total" is as good within 0.02 K in the mean error over all samples.
+- **There can be better ways.** Two chiplets that touch in line, edge to edge, are not told apart. That costs most in Cases 1 and 4.
+- **The winner of seven tries looks a little too good,** because it was chosen on the same samples that the tables show.
+- **An earlier version of this page** had two of these ways on S4 `test`, made with the code at `a6d3e99d30b2e0461454e292b7be1f18e6643e6b`: with "areas" 32.27, 13.09 and 10.64 K for rules 1, 2 and 3, with "smallest area, in total" 29.64, 9.92 and 7.53 K.

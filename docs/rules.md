@@ -20,6 +20,8 @@ The factor `c` has no unit. The source, our own step in it, the comparison with 
 | 1. Energy balance ([in full](#rule-1-in-full)) | `T_amb + P * R_conv` | none | 31 December 2026, `716aa1ccc0473acfb537e26ad9b0a154290b040e` |
 | 2. Energy balance plus spreading ([in full](#rules-2-and-3-in-full)) | `T_amb + P * R_conv + a * (G(w) * q)` | `a` = 146.0, `w` = 16.6 | 31 December 2026, `7cb3a079a8eb3a8aa65889c10661e73e603251f4` |
 | 3. Rule 2 plus heatsink spreading ([in full](#rules-2-and-3-in-full)) | `T_amb + P * (R_conv + c * R_s) + a * (G(w) * q)` | `a` = 38.36, `w` = 5.5, `c` = 0.542 | 31 December 2026, `7cb3a079a8eb3a8aa65889c10661e73e603251f4` |
+| 4. Rule 2 with one map ([in full](#rules-4-and-5-in-full)) | as rule 2, `P` and `q` from the map of the sample alone | those of rule 2, nothing new | 1 January 2027, `9417c2140e4b53f6074570bf6971528cc1d54195` |
+| 5. Rule 3 with one map ([in full](#rules-4-and-5-in-full)) | as rule 3, `P` and `q` from the map of the sample alone | those of rule 3, nothing new | 1 January 2027, `9417c2140e4b53f6074570bf6971528cc1d54195` |
 
 For rules 1 and 2 the formula stayed as planned; the way from the input channels to `P` and `q` was added. The rest in rule 3 was changed before anything was scored on the unseen packages ([why](rule-3.md)). When rules 2 and 3 were frozen, the score of rule 1 on the unseen packages was already public. Neither formula was changed after it. The way to `q` and the fitted numbers were settled after it, on known packages alone.
 
@@ -122,3 +124,24 @@ Rule 3:
 **Sources.** For `P * R_conv`: under rule 1. For the blurred power map: above ("Why these could work"). For `R_s`: [rule-3.md](rule-3.md). That the three are added up, and that one Gaussian serves all packages, is our own simplification.
 
 **How they are scored.** Like rule 1, with the same program and the same checks before the temperatures of the unseen packages are opened. Each rule is one run with its own line in [unseen-runs.md](unseen-runs.md). The second run happens whatever the first one shows. The time per sample contains the blur; the time for `P` and `q`, once per package, stands beside it.
+
+## Rules 4 and 5 in full
+Rules 2 and 3 take the total power `P` and the power density `q` from all power maps of a package. A network sees only the map of the sample. Rules 4 and 5 are rules 2 and 3 on equal terms: same formula, same fitted numbers, but `P` and `q` come from the map of the sample alone. jaksy9 decided on 1 January 2027 to score them as new rules. The code is [heat_check/rules.py](../heat_check/rules.py), at the commit in the table: `one_map`, `rule_4` and `rule_5`. Words and code say the same; if they ever differ, nothing is scored and jaksy9 is asked.
+
+**How one map is read.** Chiplets of equal power that touch look like one area. Chiplets of equal power are taken for equally large rectangles. For every power value in the map:
+1. **Lines.** For each cell with this power, count the cells of the unbroken line with this power that runs through it along the first side, and the same along the second side. Multiply the two. In a chiplet that stands alone, this is its number of cells. Where a line runs on into a chiplet that touches, it is more.
+2. **Size of one chiplet, in cells:** the mean of these products over all cells with this power, without products above 1.5 times the smallest one.
+3. **Number of chiplets:** connect the cells of equal power over their four sides, as in rule 1. Each connected area holds its number of cells divided by the size of one chiplet, rounded to a whole number (a half to the even one), at least one. Add up the areas.
+4. `P` is the sum of power value times number. `q` in every cell with this power is power value times number of chiplets, divided by the number of cells with this power times the area of one cell (`W / 63 * H / 63`, in mm²). So each map holds its own `P`.
+
+Everything else is as in [rules 2 and 3](#rules-2-and-3-in-full).
+
+**How this way was chosen.** On S4 `val`, among seven ways: [one-map.md](one-map.md). Nothing was fitted again: `a`, `w` and `c` are those of rules 2 and 3, which were fitted with the total power from many maps. The 1.5 is the limit that `chiplets` in the same file has used since rule 1. It was not varied.
+
+**What was known before.** The scores of rules 1 to 3 on the unseen packages were public. Their formulas and numbers are not touched here. The way to read a map was chosen on known packages alone.
+
+**What they reach on known packages** (S4 `val`, mean error): rule 4 has 9.12 K where rule 2 has 7.46 K, rule 5 has 5.78 K where rule 3 has 3.44 K. Every metric and package: [one-map.md](one-map.md).
+
+**What can go wrong.** Two chiplets of equal power that touch in line, edge to edge, look like one larger chiplet; if the map holds no other chiplet of this power that shows the size, nothing tells them apart. On S4 `val` the map shows too little power in 24 % of the samples and too much in 12 %. Against many maps the rules lose most in Cases 1 and 4, where chiplets of 300 W carry most of the power. If chiplets of equal power differ in size on an unseen package, the count is wrong too.
+
+**How they are scored.** With the same program and the same checks before the temperatures are opened. These checks look at all maps of an unseen package; the rules get nothing from that. Each rule is one run with its own line in [unseen-runs.md](unseen-runs.md), and both are scored, whatever the first one shows. The time per sample contains reading the map. The result also says how often single maps show too little or too much power.
