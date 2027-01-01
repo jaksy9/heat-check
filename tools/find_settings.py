@@ -56,6 +56,10 @@ VARIANTS = {
     **{f"label shows the layer {name}": replace(CHOSEN, layer=n) for n, name in enumerate(hotspot.LAYERS) if n},
     "heatsink 1.5 times the sides": replace(CHOSEN, sink=1.5),
     "spreader 0.75 times the sides": replace(CHOSEN, spreader=0.75),
+    "heatsink 10 % thicker": replace(CHOSEN, t_sink=1.1 * CHOSEN.t_sink),
+    "heatsink conducts 10 % less": replace(CHOSEN, k_sink=0.9 * CHOSEN.k_sink),
+    "spreader 10 % thicker": replace(CHOSEN, t_spreader=1.1 * CHOSEN.t_spreader),
+    "spreader conducts 10 % less": replace(CHOSEN, k_spreader=0.9 * CHOSEN.k_spreader),
 }
 
 
