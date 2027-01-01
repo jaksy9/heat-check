@@ -126,8 +126,37 @@ def test_rules_with_one_map_get_nothing_from_the_other_maps(tmp_path, monkeypatc
     out = score.unseen(score.RULES[number], fake_metric, tmp_path / "level5_steady", good, number in score.ONE_MAP)
     assert out["scores"]["all"]["rmse"] == 0 and out["total_power_W"] == {"Case11": 100, "Case15": 100}
     assert out["power_from_one_map"] == {"Case11": {"mean_W": 100, "too_low": 0, "too_high": 0}, "Case15": {"mean_W": 70, "too_low": 0.5, "too_high": 0}}
-    assert "| Case15 | 70.0 | 50.0% | 0.0% |" in score.table(number, {"unseen": {**out, "scores": {c: out["scores"][c if c in out["scores"] else "all"] for c in ("all", *(f"Case{n}" for n in range(11, 16)))},
-                                                                                 "total_power_W": dict.fromkeys((f"Case{n}" for n in range(11, 16)), 1.0)}})
+    assert "s_per_package_to_count_power" not in out
+
+
+def test_known_packages_say_what_their_single_maps_show(tmp_path, monkeypatch):
+    for name, value in (("CASES", 2), ("TRAIN", 4), ("TEST", 6)):
+        monkeypatch.setattr(score, name, value)
+    x = samples(8)
+    x[7, rules.POWER, 10:15, :5] = 0                                 # Case 2: 40 W in place of 100 W
+    write(tmp_path / "s4", x, np.full((8, 64, 64), 400.0))
+    assert score.known(score.RULES[4], fake_metric, tmp_path / "s4", True)["power_from_one_map"] == {
+        "Case1": {"mean_W": 100, "too_low": 0, "too_high": 0}, "Case2": {"mean_W": 40, "too_low": 1, "too_high": 0}}
+
+
+@pytest.mark.parametrize("number", sorted(score.RULES))
+def test_the_result_says_what_the_rule_has_seen(program, monkeypatch, number):
+    root, run, start, _ = program
+    asked, one_map = [], number in (4, 5)
+    one = {key: 1.0 for key in score.METRICS.values()}
+
+    def part(cases, asked_for):
+        asked.append(asked_for)
+        extra = {"power_from_one_map": {c: {"mean_W": 70, "too_low": 0.5, "too_high": 0.25} for c in cases}} if asked_for else {"s_per_package_to_count_power": 1.0}
+        return {"samples": 1, "machine": "m", "ms_per_sample": 0.1, "total_power_W": dict.fromkeys(cases, 9.0), "scores": {"all": one, **dict.fromkeys(cases, one)}, **extra}
+
+    monkeypatch.setattr(score, "known", lambda *rest: part(["Case1"], rest[3]))
+    monkeypatch.setattr(score, "unseen", lambda *rest: part([f"Case{c}" for c in range(11, 16)], rest[4]))
+    start("--rule", str(number))
+    text = (root / "results" / f"rule{number}.md").read_text(encoding="utf-8")
+    assert asked == [one_map] * 2
+    assert ("only the power map of the sample" in text) == ("| Case15 | 70.0 | 50.0% | 25.0% |" in text) == ("with reading its map" in text) == one_map
+    assert ("from many of its power maps" in text) == ("once per package" in text) == (not one_map)
 
 
 def test_only_a_frozen_rule_is_scored():
@@ -184,7 +213,7 @@ def program(tmp_path, monkeypatch):
     run("init", "-q")
     run("add", "-A")
     run("commit", "-q", "-m", "code")
-    (root / "docs" / "rules.md").write_text(f"| 1. Energy balance | `T` | none | today, `{run('rev-parse', 'HEAD')}` |\n", encoding="utf-8")
+    (root / "docs" / "rules.md").write_text("".join(f"| {n}. Rule | `T` | none | today, `{run('rev-parse', 'HEAD')}` |\n" for n in score.RULES), encoding="utf-8")
     run("add", "-A")
     run("commit", "-q", "-m", "frozen")
     run("update-ref", "refs/remotes/origin/main", "HEAD")

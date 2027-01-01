@@ -62,18 +62,26 @@ def main() -> None:
     own = [read(one[rules.POWER], *rules.sides(one[None])) for one in x]
     ways = {"many maps": [many[n] for n in number], **{way: [one[way] for one in own] for way in WAYS}}
 
-    print("| One map, read by | too little power | too much | mean difference |\n|---|---:|---:|---:|")
+    off = np.array([b.power / a.power - 1 for a, b in zip(ways["many maps"], ways[WAYS[-1]])])
+    print("| The last way | " + " | ".join(dict.fromkeys(cases.tolist())) + " |\n|---|" + "---:|" * score.CASES)
+    for title, wrong in (("too little power", off < 0), ("too much", off > 0)):
+        print(f"| {title} | " + " | ".join(f"{wrong[number == n].mean():.0%}" for n in range(score.CASES)) + " |")
+    print("\n| One map, read by | too little power | too much | mean difference |\n|---|---:|---:|---:|")
     for way in WAYS:
         off = np.array([b.power / a.power - 1 for a, b in zip(ways["many maps"], ways[way])])
         print(f"| {way} | {(off < 0).mean():.0%} | {(off > 0).mean():.0%} | {off.mean():+.1%} |")
-    for name, rule in (("Rule 2", rules.rule_2), ("Rule 3", rules.rule_3)):
+    for name, rule, one in (("Rule 2", rules.rule_2, "Rule 4"), ("Rule 3", rules.rule_3, "Rule 5")):
         rows = {way: score.scores(metric, score.predict(rule, x, of)[0], truth, cases) for way, of in ways.items()}
-        print(f"\n{name}, mean of all samples\n\n| Read by | " + " | ".join(score.METRICS) + " |\n|---|" + "---:|" * len(score.METRICS))
+        print(f"\n{name}, all samples\n\n| Read by | " + " | ".join(score.METRICS) + " |\n|---|" + "---:|" * len(score.METRICS))
         for way, s in rows.items():
             print(f"| {way} | " + " | ".join(f"{s['all'][key]:.{3 if key == 'r2' else 2}f}" for key in score.METRICS.values()) + " |")
         print(f"\n{name}, MAE for each package\n\n| Read by | " + " | ".join(dict.fromkeys(cases.tolist())) + " |\n|---|" + "---:|" * score.CASES)
         for way, s in rows.items():
             print(f"| {way} | " + " | ".join(f"{s[c][score.METRICS['MAE']]:.2f}" for c in dict.fromkeys(cases.tolist())) + " |")
+        each = [[rows[WAYS[-1]][f"Case{n + 1}"][key] for key in score.METRICS.values()] for n in range(score.CASES)]
+        print(f"\n{one}, each package\n\n| Case | " + " | ".join(score.METRICS) + " |\n|---|" + "---:|" * len(score.METRICS))
+        for title, values in [*enumerate(each, 1), ("Mean", np.mean(each, axis=0))]:
+            print(f"| {title} | " + " | ".join(f"{v:.{3 if m == 'R2' else 2}f}" for m, v in zip(score.METRICS, values)) + " |")
 
 
 if __name__ == "__main__":

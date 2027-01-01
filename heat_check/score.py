@@ -130,8 +130,8 @@ def known(rule, metric, folder: Path, one_map: bool = False) -> dict:
     truth = temperatures(folder, TEST, x)
     cases = np.array([f"Case{n + 1}" for n in number])
     power = {f"Case{k + 1}": one.power for k, one in enumerate(of)}
-    return {"samples": len(x), "total_power_W": power, **({"power_from_one_map": from_one_map(x, cases, power)} if one_map else {}),
-            "machine": machine(), "ms_per_sample": ms, "s_per_package_to_count_power": counting, "scores": scores(metric, prediction, truth, cases)}
+    return {"samples": len(x), "total_power_W": power, **({"power_from_one_map": from_one_map(x, cases, power)} if one_map else {"s_per_package_to_count_power": counting}),
+            "machine": machine(), "ms_per_sample": ms, "scores": scores(metric, prediction, truth, cases)}
 
 
 def unseen(rule, metric, folder: Path, expected: dict, one_map: bool = False) -> dict:
@@ -149,7 +149,8 @@ def unseen(rule, metric, folder: Path, expected: dict, one_map: bool = False) ->
     prediction, ms = predict(rule, x, [of[c] for c in cases])
     must_match(folder.parent, [FILES[3]], expected)
     truth = temperatures(folder, 0, x)
-    return {"samples": len(x), "total_power_W": power, **({"power_from_one_map": from_one_map(x, np.array(cases), power)} if one_map else {}), "machine": machine(), "ms_per_sample": ms, "s_per_package_to_count_power": counting,
+    return {"samples": len(x), "total_power_W": power, **({"power_from_one_map": from_one_map(x, np.array(cases), power)} if one_map else {"s_per_package_to_count_power": counting}),
+            "machine": machine(), "ms_per_sample": ms,
             "scores": scores(metric, prediction, truth, np.array(cases))}
 
 
@@ -222,7 +223,7 @@ def main() -> None:
             f"benchmark's metric file at `{OPENTHERM_COMMIT}`. The rule: [docs/rules.md](../docs/rules.md). All values in kelvin but R2 (higher is better).\n\n"
             "The networks' scores are the published ones: tables XVII, XVIII and VI of the benchmark's paper (arXiv 2608.23977v5, pages 12, 13 and 6).\n\n"
             + ("The rule sees only the power map of the sample, like a network. Its fitted numbers are those of rule 2 or 3, fitted with the total power from many maps of the known packages. "
-               "The other maps of an unseen package are used only for the checks before the temperatures are opened. The truth is a simplified simulator, so a physics rule has home advantage.\n\n" if one_map else
+               "It gets nothing from the other maps of the package. They are used for the checks before the temperatures are opened, and for the total power in the tables, to compare with. The truth is a simplified simulator, so a physics rule has home advantage.\n\n" if one_map else
                "Read the scores with two things in mind. The rule gets the total power of a package, and rules 2 and 3 the area of its chiplets, from many of its power maps (1,080 for a known "
                "package, all 1,000 for an unseen one), a network sees only the map of the sample. And the truth is a simplified simulator, so a physics rule has home advantage.\n\n")
             + table(args.rule, result))

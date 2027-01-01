@@ -1,5 +1,6 @@
 """The rules and the way to the total power, on small made-up packages. No benchmark data is needed."""
 import sys
+from fractions import Fraction
 from pathlib import Path
 
 import numpy as np
@@ -234,9 +235,52 @@ def test_one_map_shows_what_can_be_seen_in_it(places, power):
 
 def test_rules_4_and_5_are_rules_2_and_3_with_the_own_map():
     x = package([APART, TOUCHING, [(90, 30, 30, 10)]])
+    x[2, rules.GRID_X] /= 2                             # of another package
     for mine, rule in ((rules.rule_4, rules.rule_2), (rules.rule_5, rules.rule_3)):
         t = mine(x)
         for i, power in enumerate((150, 150, 90)):
-            of = rules.one_map(x[i, rules.POWER], *rules.sides(x))
+            of = rules.one_map(x[i, rules.POWER], *rules.sides(x[i:i + 1]))
             assert of.power == power and (t[i] == rule(x[i:i + 1], of)[0]).all()
         assert (mine(x[2:]) == t[2:]).all()             # the other samples do not matter
+
+
+def by_the_words(q):
+    """Total power of one map, written from the words in docs/rules.md, slowly and in exact fractions."""
+    cells = {(i, j): float(q[i, j]) for i, j in zip(*np.nonzero(q))}
+
+    def line(i, j, di, dj):
+        n = 0
+        while cells.get((i + n * di, j + n * dj)) == cells[i, j]:
+            n += 1
+        return n
+
+    total = 0
+    for power in sorted(set(cells.values())):
+        mine = {at for at, p in cells.items() if p == power}
+        products = [(line(i, j, 1, 0) + line(i, j, -1, 0) - 1) * (line(i, j, 0, 1) + line(i, j, 0, -1) - 1) for i, j in mine]
+        kept = [p for p in products if 2 * p <= 3 * min(products)]
+        size = Fraction(sum(kept), len(kept))
+        while mine:
+            area, todo = 0, [mine.pop()]
+            while todo:
+                i, j = todo.pop()
+                area += 1
+                for near in ((i + 1, j), (i - 1, j), (i, j + 1), (i, j - 1)):
+                    if near in mine:
+                        mine.remove(near)
+                        todo.append(near)
+            total += power * max(1, round(area / size))
+    return total
+
+
+def test_reading_one_map_follows_the_words():
+    rng = np.random.default_rng(1)
+    for _ in range(60):
+        q = np.zeros((64, 64), np.float32)
+        for power, small, large, many in ((3, 1, 3, 30), (12, 3, 6, 12), (40, 8, 10, 6)):   # sides in cells, a chiplet covers now more and now fewer
+            for _ in range(many):
+                a, b = rng.integers(0, 54, 2) // small * small      # on a coarse grid, so that many touch
+                h, w = rng.integers(small, large, 2)
+                if not q[a:a + h, b:b + w].any():
+                    q[a:a + h, b:b + w] = power
+        assert rules.one_map(q, 40.0, 30.0).power == by_the_words(q)
