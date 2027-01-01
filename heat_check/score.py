@@ -34,7 +34,9 @@ CASES = 10                     # known packages; sample i of S4 belongs to Case 
 TRAIN, TEST = 10800, 12000     # S4: samples below TRAIN are train, from TEST on they are test
 METRICS = {"RMSE": "rmse", "MAE": "mean_absolute_error", "R2": "r2", "MaxAE": "max_absolute_error",
            "Peak error": "max_temperature_error", "Top-50 MAE": "topk50_temperature_difference"}   # as in the benchmark's tables
-RULES = {1: lambda x, of: rules.rule_1(x, of.power), 2: rules.rule_2, 3: rules.rule_3}   # (samples, their rules.Package)
+RULES = {1: lambda x, of: rules.rule_1(x, of.power), 2: rules.rule_2, 3: rules.rule_3,     # (samples, their rules.Package)
+         4: lambda x, of: rules.rule_4(x), 5: lambda x, of: rules.rule_5(x)}
+ONE_MAP = {4, 5}               # rules that read the map of the sample alone. They get nothing from the other maps of the package
 FILES = [f"level{level}_steady/{name}.mat" for level in (4, 5) for name in ("input", "output")]
 
 
@@ -110,7 +112,14 @@ def predict(rule, x: np.ndarray, of: list) -> tuple:
     return np.concatenate(maps)[:, None], (time.perf_counter() - start) / len(x) * 1000
 
 
-def known(rule, metric, folder: Path) -> dict:
+def from_one_map(x: np.ndarray, cases: np.ndarray, power: dict) -> dict:
+    """For each package: the total power in W that single maps show, on average, and the share of maps that show too little or too much."""
+    read = np.array([rules.one_map(one[rules.POWER], *rules.sides(one[None])).power for one in x])
+    return {c: {"mean_W": float(read[cases == c].mean()), "too_low": float((read[cases == c] < p).mean()), "too_high": float((read[cases == c] > p).mean())}
+            for c, p in power.items()}
+
+
+def known(rule, metric, folder: Path, one_map: bool = False) -> dict:
     with h5py.File(folder / "input.mat") as f:
         maps, x = f["data"][:TRAIN, rules.POWER, 0], f["data"][TEST:, :, 0]
     start = time.perf_counter()
@@ -120,11 +129,12 @@ def known(rule, metric, folder: Path) -> dict:
     prediction, ms = predict(rule, x, [of[k] for k in number])
     truth = temperatures(folder, TEST, x)
     cases = np.array([f"Case{n + 1}" for n in number])
-    return {"samples": len(x), "total_power_W": {f"Case{k + 1}": one.power for k, one in enumerate(of)},
+    power = {f"Case{k + 1}": one.power for k, one in enumerate(of)}
+    return {"samples": len(x), "total_power_W": power, **({"power_from_one_map": from_one_map(x, cases, power)} if one_map else {}),
             "machine": machine(), "ms_per_sample": ms, "s_per_package_to_count_power": counting, "scores": scores(metric, prediction, truth, cases)}
 
 
-def unseen(rule, metric, folder: Path, expected: dict) -> dict:
+def unseen(rule, metric, folder: Path, expected: dict, one_map: bool = False) -> dict:
     if not (folder / "output.mat").is_file():
         raise SystemExit("level5_steady/output.mat is missing")       # said before anything of S5 is opened
     cases = [entry["case"] for entry in json.loads((folder / "manifest.json").read_text(encoding="utf-8"))]
@@ -139,7 +149,7 @@ def unseen(rule, metric, folder: Path, expected: dict) -> dict:
     prediction, ms = predict(rule, x, [of[c] for c in cases])
     must_match(folder.parent, [FILES[3]], expected)
     truth = temperatures(folder, 0, x)
-    return {"samples": len(x), "total_power_W": power, "machine": machine(), "ms_per_sample": ms, "s_per_package_to_count_power": counting,
+    return {"samples": len(x), "total_power_W": power, **({"power_from_one_map": from_one_map(x, np.array(cases), power)} if one_map else {}), "machine": machine(), "ms_per_sample": ms, "s_per_package_to_count_power": counting,
             "scores": scores(metric, prediction, truth, np.array(cases))}
 
 
@@ -158,7 +168,13 @@ def table(rule: int, result: dict) -> str:
         out += [line([n, *(f"{v:.3f}" for v in values)]) for n, values in networks.items()]
         out += ["", f"Rule {rule} for each package:", "", line(["Package", "Total power (W)", *METRICS]), "|---|" + "---:|" * (len(METRICS) + 1)]
         out += [line([c, f"{r['total_power_W'][c]:.1f}", *mine(s)]) for c, s in r["scores"].items() if c != "all"]
-        out += ["", f"Time: {r['ms_per_sample']:.3f} ms per sample, one by one; {r['s_per_package_to_count_power']:.1f} s once per package to get its total power and power densities from its maps. On {r['machine']}.", ""]
+        once = ("with reading its map" if rule in ONE_MAP else
+                f"{r['s_per_package_to_count_power']:.1f} s once per package to get its total power and power densities from its maps")
+        out += ["", f"Time: {r['ms_per_sample']:.3f} ms per sample, one by one; {once}. On {r['machine']}.", ""]
+        if rule in ONE_MAP:
+            out += ["Total power as single maps show it. The rule works with this, not with the total power above:", "",
+                    "| Package | Mean (W) | Maps that show too little | too much |", "|---|---:|---:|---:|"]
+            out += [f"| {c} | {s['mean_W']:.1f} | {s['too_low']:.1%} | {s['too_high']:.1%} |" for c, s in r["power_from_one_map"].items()] + [""]
     if "unseen" in result:
         packages = [f"Case{c}" for c in range(11, 16)]       # the order of the paper's table
         out += ["## RMSE for each unseen package", "", line(["Method", *packages]), "|---|" + "---:|" * len(packages)]
@@ -190,12 +206,13 @@ def main() -> None:
     metric, rule, expected = benchmark_metric(args.opentherm), RULES[args.rule], fingerprints(args.repo, args.data_revision)
 
     must_match(args.data, FILES[:2], expected)
-    result = {"known": known(rule, metric, args.data / "level4_steady")}
+    one_map = args.rule in ONE_MAP
+    result = {"known": known(rule, metric, args.data / "level4_steady", one_map)}
     if args.known_only:
         print(table(args.rule, result))
         return
     must_match(args.data, FILES[2:3], expected)
-    result["unseen"] = unseen(rule, metric, args.data / "level5_steady", expected)
+    result["unseen"] = unseen(rule, metric, args.data / "level5_steady", expected, one_map)
     record = {
         "rule": args.rule, "rule_frozen_at": frozen, "unseen_packages": True,
         "command": f"python -m heat_check.score --rule {args.rule} --data DATASETS --opentherm OPENTHERM --repo NAME --data-revision {args.data_revision}",
@@ -204,8 +221,10 @@ def main() -> None:
     text = (f"# Rule {args.rule}\n\nMade by `{record['command']}` at commit `{record['code_commit']}`, with the data set at `{args.data_revision}` and the "
             f"benchmark's metric file at `{OPENTHERM_COMMIT}`. The rule: [docs/rules.md](../docs/rules.md). All values in kelvin but R2 (higher is better).\n\n"
             "The networks' scores are the published ones: tables XVII, XVIII and VI of the benchmark's paper (arXiv 2608.23977v5, pages 12, 13 and 6).\n\n"
-            "Read the scores with two things in mind. The rule gets the total power of a package, and rules 2 and 3 the area of its chiplets, from many of its power maps (1,080 for a known "
-            "package, all 1,000 for an unseen one), a network sees only the map of the sample. And the truth is a simplified simulator, so a physics rule has home advantage.\n\n"
+            + ("The rule sees only the power map of the sample, like a network. Its fitted numbers are those of rule 2 or 3, fitted with the total power from many maps of the known packages. "
+               "The other maps of an unseen package are used only for the checks before the temperatures are opened. The truth is a simplified simulator, so a physics rule has home advantage.\n\n" if one_map else
+               "Read the scores with two things in mind. The rule gets the total power of a package, and rules 2 and 3 the area of its chiplets, from many of its power maps (1,080 for a known "
+               "package, all 1,000 for an unseen one), a network sees only the map of the sample. And the truth is a simplified simulator, so a physics rule has home advantage.\n\n")
             + table(args.rule, result))
     target.write_text(json.dumps(record, indent=1) + "\n", encoding="utf-8")
     target.with_suffix(".md").write_text(text, encoding="utf-8")

@@ -115,6 +115,21 @@ def test_known_packages_keep_their_own_size_and_maps(tmp_path, monkeypatch, numb
     assert score.known(score.RULES[number], fake_metric, tmp_path / "s4")["scores"]["all"]["rmse"] == 0
 
 
+@pytest.mark.parametrize("number, rule", [(4, rules.rule_4), (5, rules.rule_5)])
+def test_rules_with_one_map_get_nothing_from_the_other_maps(tmp_path, monkeypatch, number, rule):
+    x = samples(4)
+    x[3, rules.POWER, 10:15, :5] = 0                                 # this map shows 40 W, the others of its package 100 W
+    cases = ["Case11", "Case15"] * 2
+    monkeypatch.setattr(rules, "unseen_power", lambda x, cases: {"Case11": 100, "Case15": 100})
+    write(tmp_path / "level5_steady", x, rule(x), cases)
+    good = {score.FILES[3]: score.sha256(tmp_path / score.FILES[3])}
+    out = score.unseen(score.RULES[number], fake_metric, tmp_path / "level5_steady", good, number in score.ONE_MAP)
+    assert out["scores"]["all"]["rmse"] == 0 and out["total_power_W"] == {"Case11": 100, "Case15": 100}
+    assert out["power_from_one_map"] == {"Case11": {"mean_W": 100, "too_low": 0, "too_high": 0}, "Case15": {"mean_W": 70, "too_low": 0.5, "too_high": 0}}
+    assert "| Case15 | 70.0 | 50.0% | 0.0% |" in score.table(number, {"unseen": {**out, "scores": {c: out["scores"][c if c in out["scores"] else "all"] for c in ("all", *(f"Case{n}" for n in range(11, 16)))},
+                                                                                 "total_power_W": dict.fromkeys((f"Case{n}" for n in range(11, 16)), 1.0)}})
+
+
 def test_only_a_frozen_rule_is_scored():
     text = f"| 1. Energy balance | `T` | none | 1 January 2027, `{'a' * 40}` |\n| 2. Spreading | `T` | `a` | not yet |\n"
     assert score.frozen_commit(1, text) == "a" * 40

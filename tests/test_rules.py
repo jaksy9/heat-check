@@ -210,10 +210,33 @@ def test_fit_finds_the_numbers_it_was_made_with():
         assert plain.best(None, [0, 1]) == pytest.approx({"a": 30, "w": w}, rel=1e-3)
 
 
-def test_one_map_alone_misses_a_chiplet_that_touches():
-    first, second = package([APART, TOUCHING]), package([ALL_TOUCH], width=40.0)
-    x = np.stack([first[0], second[0], first[1], second[1]])          # two packages in turn, as in S4
-    many, own, size = one_map.three_ways(x[:, rules.POWER], x, np.array([0, 1, 0, 1]), 2).values()
-    assert [of.power for of in many] == [150, 110, 150, 110] and [of.power for of in own] == [150, 110, 130, 110]
-    assert [of.power for of in size] == [150, 110, 150, 110]            # three times 25 cells touch in ALL_TOUCH, so that stays one
-    assert own[1] == many[1] and many[1].density[90] == pytest.approx(many[0].density[90] * 60 / 40)
+def test_runs_count_the_unbroken_line_through_every_cell():
+    q = np.array([[5, 5, 0, 5], [7, 5, 5, 5], [0, 0, 7, 7]], float)
+    assert rules.runs(q).tolist() == [[2, 2, 1, 1], [1, 3, 3, 3], [2, 2, 2, 2]]
+    assert rules.runs(q.T).T.tolist() == [[1, 2, 1, 2], [1, 2, 1, 2], [1, 1, 1, 1]]
+
+
+@pytest.mark.parametrize("places, power", [
+    (APART, 150), (TOUCHING, 150),                      # the third chiplet of 20 W stands alone and shows the size
+    ([(20, 0, 0, 5), (20, 2, 5, 5)], 40),               # shifted: lines outside the common part cross one chiplet only
+    ([(20, 0, 0, 5), (20, 0, 5, 5)], 20),               # in line: nothing in the map shows that these are two
+    ([(20, 0, 0, 5), (20, 10, 0, 6), (20, 20, 0, 5)], 60),   # a cell more or less does not change the count
+])
+def test_one_map_shows_what_can_be_seen_in_it(places, power):
+    x = package([places])
+    width, height = rules.sides(x)
+    of = rules.one_map(x[0, rules.POWER], width, height)
+    assert of.power == power
+    q = rules.densities(x[:1, rules.POWER], of.density)
+    assert q.sum() * width * height / 63 ** 2 == pytest.approx(power)
+    assert one_map.read(x[0, rules.POWER], width, height)[one_map.WAYS[-1]] == of     # the last way of the comparison is the rule's
+
+
+def test_rules_4_and_5_are_rules_2_and_3_with_the_own_map():
+    x = package([APART, TOUCHING, [(90, 30, 30, 10)]])
+    for mine, rule in ((rules.rule_4, rules.rule_2), (rules.rule_5, rules.rule_3)):
+        t = mine(x)
+        for i, power in enumerate((150, 150, 90)):
+            of = rules.one_map(x[i, rules.POWER], *rules.sides(x))
+            assert of.power == power and (t[i] == rule(x[i:i + 1], of)[0]).all()
+        assert (mine(x[2:]) == t[2:]).all()             # the other samples do not matter
