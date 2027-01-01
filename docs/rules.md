@@ -140,8 +140,53 @@ Everything else is as in [rules 2 and 3](#rules-2-and-3-in-full).
 
 **What was known before.** The scores of rules 1 to 3 on the unseen packages were public. Their formulas and numbers are not touched here. The way to read a map was chosen on known packages alone.
 
-**What they reach on known packages** (S4 `val`, mean error): rule 4 has 9.12 K where rule 2 has 7.46 K, rule 5 has 5.78 K where rule 3 has 3.44 K. Every metric and package: [one-map.md](one-map.md).
+**What they reach on known packages:** S4 `val`, 120 samples of each package, in K (R2 has no unit). In the mean error rule 4 has 9.12 K where rule 2 has 7.46 K, and rule 5 has 5.78 K where rule 3 has 3.44 K. With one map less is seen, and it shows most at the hottest cells: in Case 1 the peak error of rule 5 is 17.11 K, that of rule 3 is 3.16 K.
 
-**What can go wrong.** Two chiplets of equal power that touch in line, edge to edge, look like one larger chiplet; if the map holds no other chiplet of this power that shows the size, nothing tells them apart. On S4 `val` the map shows too little power in 24 % of the samples and too much in 12 %. Against many maps the rules lose most in Cases 1 and 4, where chiplets of 300 W carry most of the power. If chiplets of equal power differ in size on an unseen package, the count is wrong too.
+Rule 4:
+
+| Case | RMSE | MAE | R2 | MaxAE | Peak error | Top-50 MAE |
+|---|---:|---:|---:|---:|---:|---:|
+| 1 | 13.73 | 12.50 | 0.526 | 21.67 | 18.37 | 18.75 |
+| 2 | 3.84 | 3.30 | 0.882 | 7.96 | 5.30 | 5.30 |
+| 3 | 9.78 | 7.89 | 0.853 | 20.17 | 13.84 | 15.20 |
+| 4 | 20.38 | 19.34 | 0.359 | 31.11 | 25.22 | 25.39 |
+| 5 | 13.66 | 11.97 | 0.742 | 23.48 | 12.10 | 13.14 |
+| 6 | 8.56 | 7.52 | 0.765 | 17.34 | 10.51 | 11.14 |
+| 7 | 4.37 | 3.58 | 0.924 | 9.74 | 8.40 | 8.85 |
+| 8 | 3.35 | 2.70 | 0.954 | 7.63 | 6.40 | 6.67 |
+| 9 | 14.95 | 13.76 | 0.590 | 26.08 | 17.67 | 17.59 |
+| 10 | 9.80 | 8.62 | 0.834 | 18.94 | 10.83 | 11.11 |
+| Mean | 10.24 | 9.12 | 0.743 | 18.41 | 12.87 | 13.31 |
+
+Rule 5:
+
+| Case | RMSE | MAE | R2 | MaxAE | Peak error | Top-50 MAE |
+|---|---:|---:|---:|---:|---:|---:|
+| 1 | 12.21 | 11.01 | 0.605 | 19.91 | 17.11 | 17.66 |
+| 2 | 2.21 | 1.88 | 0.960 | 5.01 | 1.88 | 1.93 |
+| 3 | 4.31 | 3.50 | 0.971 | 12.02 | 3.83 | 3.95 |
+| 4 | 14.31 | 12.71 | 0.589 | 26.70 | 19.50 | 21.04 |
+| 5 | 8.25 | 7.28 | 0.855 | 17.59 | 8.74 | 7.92 |
+| 6 | 5.02 | 4.19 | 0.894 | 13.06 | 5.66 | 7.15 |
+| 7 | 3.05 | 2.51 | 0.962 | 7.75 | 2.98 | 3.58 |
+| 8 | 2.41 | 1.98 | 0.976 | 6.35 | 1.53 | 1.84 |
+| 9 | 8.63 | 7.31 | 0.798 | 20.57 | 10.98 | 15.34 |
+| 10 | 6.44 | 5.39 | 0.919 | 15.10 | 5.99 | 8.35 |
+| Mean | 6.68 | 5.78 | 0.853 | 14.41 | 7.82 | 8.88 |
+
+Made with the code at `9af86dc6cc8a2e072c5755661bc2aa2b54614642`, where `heat_check/rules.py` is the frozen one, the data set at `104ea6090fc757f047f441cc0ca7bd20e7870075` and the benchmark's metric file at `ed7d3121c981c83316333741b32654c16d277dae` (20 seconds):
+
+    python tools/one_map.py --data DATASETS --opentherm OPENTHERM
+
+**What can go wrong.** On S4 `val` the map shows too little power in 24 % of the samples and too much in 12 %:
+
+| The last way | Case1 | Case2 | Case3 | Case4 | Case5 | Case6 | Case7 | Case8 | Case9 | Case10 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| too little power | 64% | 1% | 2% | 42% | 20% | 18% | 37% | 1% | 22% | 28% |
+| too much | 0% | 0% | 0% | 0% | 2% | 1% | 4% | 8% | 30% | 72% |
+
+- **Too little:** two chiplets of equal power that touch in line, edge to edge, look like one larger chiplet. If the map holds no other chiplet of this power that shows the size, nothing tells them apart. Against many maps the rules lose most by this in Cases 1 and 4, where chiplets of 300 W carry most of the power.
+- **Too much:** a chiplet of a few cells covers now more and now fewer of them. Case 10 has 36 chiplets of 3 W, 2.0 x 1.2 mm each, on cells of 0.75 mm: they cover about 2 to 6 cells, the size comes out too small, and the large ones are counted twice. Not one map of Case 10 gives the right total power. Too much and too little partly cancel there, so the mean over the maps looks better than the single map is. Unseen packages with many small chiplets can show the same.
+- **Either:** if chiplets of equal power differ in size on an unseen package, the count is wrong too.
 
 **How they are scored.** With the same program and the same checks before the temperatures are opened. These checks look at all maps of an unseen package; the rules get nothing from that. Each rule is one run with its own line in [unseen-runs.md](unseen-runs.md), and both are scored, whatever the first one shows. The time per sample contains reading the map. The result also says how often single maps show too little or too much power.

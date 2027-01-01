@@ -20,7 +20,7 @@ Rules 2 and 3 get the total power and the chiplet areas of a package from many o
 | mean lines, in total | 25% | 13% | -5.6% |
 | mean lines, for each area | 24% | 12% | -5.7% |
 
-**Rule 2,** mean over all samples, in K (R2 has no unit). "Many maps" is rule 2 itself, the last row is rule 4:
+**Rule 2,** all samples, in K (R2 has no unit; it is one number for all cells together, so it differs from a mean over packages). "Many maps" is rule 2 itself, the last row is rule 4:
 
 | Read by | RMSE | MAE | R2 | MaxAE | Peak error | Top-50 MAE |
 |---|---:|---:|---:|---:|---:|---:|
@@ -72,12 +72,15 @@ Mean error (MAE) for each package:
 | mean lines, in total | 11.01 | 1.88 | 3.50 | 12.69 | 7.28 | 4.17 | 2.51 | 2.00 | 7.35 | 5.53 |
 | mean lines, for each area | 11.01 | 1.88 | 3.50 | 12.71 | 7.28 | 4.19 | 2.51 | 1.98 | 7.31 | 5.39 |
 
-Made with the code at `9417c2140e4b53f6074570bf6971528cc1d54195`, the data set at `104ea6090fc757f047f441cc0ca7bd20e7870075` and the benchmark's metric file at `ed7d3121c981c83316333741b32654c16d277dae` (20 seconds, S4 `test` is not read, nothing of the unseen packages is opened):
+Every metric for each package, for the way that was taken: [rules.md](rules.md#rules-4-and-5-in-full).
+
+Made with the code at `9af86dc6cc8a2e072c5755661bc2aa2b54614642`, the data set at `104ea6090fc757f047f441cc0ca7bd20e7870075` and the benchmark's metric file at `ed7d3121c981c83316333741b32654c16d277dae` (20 seconds, S4 `test` is not read, nothing of the unseen packages is opened):
 
     python tools/one_map.py --data DATASETS --opentherm OPENTHERM
 
 ## What this does not show
 - **The way that was taken is not the best everywhere.** For rule 3 "smallest lines, for each area" is a little better in R2, peak error and Top-50 MAE, for rule 2 in every metric. "Mean lines, in total" is as good within 0.02 K in the mean error over all samples.
-- **There can be better ways.** Two chiplets that touch in line, edge to edge, are not told apart. That costs most in Cases 1 and 4.
+- **There can be better ways.** Two chiplets that touch in line, edge to edge, are not told apart. That costs most in Cases 1 and 4. Small chiplets on coarse cells are counted too often, in Case 10 in most maps.
+- **Tried outside the command, and no better:** in place of 1.5 times the smallest product, the product with one cell more on each side. Too much power is then rare (3 % of the samples), too little more frequent (27 %), and the mean error is the same: 9.18 K for rule 2 and 5.76 K for rule 3.
 - **The winner of seven tries looks a little too good,** because it was chosen on the same samples that the tables show.
 - **An earlier version of this page** had two of these ways on S4 `test`, made with the code at `a6d3e99d30b2e0461454e292b7be1f18e6643e6b`: with "areas" 32.27, 13.09 and 10.64 K for rules 1, 2 and 3, with "smallest area, in total" 29.64, 9.92 and 7.53 K.
