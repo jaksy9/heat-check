@@ -15,9 +15,9 @@
 - a result without the commit of the code and the version of the data
 
 ## Tasks
-Only one task is "now". Order and content are decided by jaksy9. Stage 1 is finished. jaksy9 approved the [plan for stage 2](docs/stage-2.md) on 1 January 2027. As the plan recommends, its first step comes alone (task 8), and the rest waits for a second OK.
+Only one task is "now". Order and content are decided by jaksy9. Stage 1 is finished. jaksy9 approved the [plan for stage 2](docs/stage-2.md) on 1 January 2027. As the plan recommends, its first step came alone (task 8, done). The rest waits for a second OK, so no task is "now".
 
-### 8. Find the settings of the simulator (now, [page](docs/hotspot.md))
+### 8. Find the settings of the simulator (done, [page](docs/hotspot.md))
 Step 1 of the [plan](docs/stage-2.md#how-it-would-go): run HotSpot 6.0 on a few known samples (S4 `train`) with each variant of the open settings, and see which one gives the benchmark's temperatures back.
 **Done when:** [docs/hotspot.md](docs/hotspot.md) says how close every variant comes, and whether the best one keeps the limits that were written there before the first run. If none does: stop and ask jaksy9.
 

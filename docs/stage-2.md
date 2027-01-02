@@ -1,6 +1,6 @@
 # Plan for stage 2: the simulator on a coarser grid
 
-Task 6, written on 31 December 2026. A plan only: nothing was built, run or scored. Starting it needs a new OK from jaksy9.
+Task 6, written on 31 December 2026 as a plan only, before anything was built or run. jaksy9 approved it on 1 January 2027, and step 1 is done: [hotspot.md](hotspot.md) has the settings and how close they come. It answers points 1, 2, 3 and 5 under "Settings we lack" and every "no" in the table below. Steps 2 and 3 wait for a second OK. The text below is the plan as it was approved.
 
 **In short.** HotSpot's licence allows our use. Most settings are public after all: ATPlace2.5D had them, with a HotSpot 6.0 program, until 7 November 2026, and its history still does. A reply for the benchmark says that its data "largely follows" them, but not what was changed. We can test that ourselves on the known packages.
 
